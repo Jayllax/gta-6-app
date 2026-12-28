@@ -1077,6 +1077,7 @@ body:has(#gate:not([hidden])) {
   margin-top: 14px;
 }
 .plan {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1089,7 +1090,67 @@ body:has(#gate:not([hidden])) {
   font-size: 18px;
   font-weight: 800;
   line-height: 1.2;
-  margin-top: 6px;
+}
+/* The whole card opens the plan, the bookmark sits on top */
+.pname {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.plan .open {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.plan .open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.plan .open:focus-visible {
+  outline: none;
+}
+.plan:has(.open:focus-visible) {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.mark {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+}
+.plan .mark {
+  margin-right: -10px;
+}
+.mark svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.mark[aria-pressed='true'] {
+  color: var(--s);
+}
+.mark[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+#chooser {
+  overflow-anchor: none;
 }
 .plan small {
   color: var(--soft);
@@ -1122,7 +1183,7 @@ body:has(#gate:not([hidden])) {
   flex: 1 1 160px;
   min-height: 52px;
 }
-.done {
+#pdone:not([hidden]) {
   display: flex;
   align-items: center;
   justify-content: space-between;

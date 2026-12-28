@@ -1,6 +1,6 @@
 # Get Those Abs 6
 
-A workout app for phone and computer, for you and the people you invite: weekly strength and cardio levels with your own goals, your own levels, 261 exercises with photos, ready-made plans, a plan builder, random workouts, rest timer, cardio of any kind and history. Works at home, at the gym or just for reminders.
+A workout app for phone and computer, for you and the people you invite: weekly strength and cardio levels with your own goals, your own levels, 261 exercises with photos, ready-made plans, saved plans, a plan builder, random workouts, rest timer, cardio of any kind and history. Works at home, at the gym or just for reminders.
 
 Plain HTML, CSS and JavaScript, with a small PHP file that handles accounts and saving. No build step, no database and nothing to install. Needs PHP 8.1 or newer.
 

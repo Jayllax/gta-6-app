@@ -50,7 +50,7 @@ let uid = RAW.get('bw-uid') || '',
 const mine = (k, u = uid) => (u ? k + ':' + u : k),
   LS = { get: (k) => RAW.get(mine(k)), set: (k, v) => RAW.set(mine(k), v) };
 
-/* Records, one document each. Strength: date-day. Cardio: one per activity and day. Walk: date-walk {type:'walk',date,min,km}. Others: date-c-activity {type:'cardio',act,name,date,min,km}. Own level: habit-id {type:'habit',id,name,goal,icon,color,carry,created}, ticked per day in date-h-id {type:'check',h,date,time}. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. Workouts since plans came along also keep {name, lv, ex}, so changing a plan never changes history. Own plan: plan-own-id {type:'plan',id,name,lv,ex}. settings can also hold {off, goals:{s:[[week,goal]],c:[...]}, have:'dbh'}. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
+/* Records, one document each. Strength: date-day. Cardio: one per activity and day. Walk: date-walk {type:'walk',date,min,km}. Others: date-c-activity {type:'cardio',act,name,date,min,km}. Own level: habit-id {type:'habit',id,name,goal,icon,color,carry,created}, ticked per day in date-h-id {type:'check',h,date,time}. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. Workouts since plans came along also keep {name, lv, ex}, so changing a plan never changes history. Own plan: plan-own-id {type:'plan',id,name,lv,ex}. Saved (bookmarked) plan: fav-planid {type:'fav',plan}. settings can also hold {off, goals:{s:[[week,goal]],c:[...]}, have:'dbh'}. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
    S holds them all, with a copy in localStorage; dirty = ids not yet saved on the server. */
 let S = LS.get('bw-s') || {},
   dirty = new Set(LS.get('bw-d') || []),
@@ -113,7 +113,8 @@ const okW = (s) =>
     s.goal <= 7 &&
     isD(s.created),
   okT = (s) => s?.type == 'check' && typeof s.h == 'string' && isD(s.date),
-  ok = (s) => okS(s) || okW(s) || okC(s) || okH(s) || okT(s) || okG(s) || okP(s);
+  okF = (s) => s?.type == 'fav' && typeof s.plan == 'string',
+  ok = (s) => okS(s) || okW(s) || okC(s) || okH(s) || okT(s) || okG(s) || okP(s) || okF(s);
 /* Fills in what a plan leaves out: [id, sets, reps?, rest?] -> [id, sets, reps, note, rest] */
 const REST = { cardio: 30, stretch: 10, core: 45, chest: 90, back: 90, legs: 90 };
 const restOf = (k) => (BIG.includes(k) ? 120 : REST[E[k][5].g] || 60);
@@ -1089,6 +1090,12 @@ const own = () =>
     .filter(okP)
     .sort((a, b) => a.name.localeCompare(b.name));
 const planOf = (id) => PM[id] || S['plan-' + id];
+/* Plans saved with the bookmark, in the order they were saved */
+const favs = () =>
+  Object.values(S)
+    .filter((s) => okF(s) && planOf(s.plan))
+    .sort((a, b) => a.at - b.at)
+    .map((s) => planOf(s.plan));
 const sname = (s) => (s.day == 'r' ? 'Random workout' : s.name || planOf(s.day)?.name || 'Workout');
 /* What is on the list now, and what a new workout remembers */
 const curEx = () => cur()?.ex || (day == 'r' ? rnd.ex : planEx(day)) || [];
@@ -1157,15 +1164,25 @@ function draft() {
 
 /* Choosing a plan */
 let cat = 'all';
+const markBtn = (p) =>
+  `<button class="mark" data-mark="${esc(p.id)}" aria-label="Save ${esc(p.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.500a1.500 1.500 0 0 1 1.500-1.500h9a1.500 1.500 0 0 1 1.500 1.500V21l-6-4.500L6 21z"/></svg></button>`;
+/* Shows on every bookmark whether the plan is saved */
+const marks = () =>
+  document.querySelectorAll('[data-mark]').forEach((b) => b.setAttribute('aria-pressed', !!S['fav-' + b.dataset.mark]));
+/* Only writes what changed, so the pictures do not blink */
+const drawn = {};
+const show = (id, html) => {
+  if (drawn[id] !== html) $(id).innerHTML = drawn[id] = html;
+};
 const planCard = (p, ex, mine) => {
   const t = needs(ex),
     miss = chose() && t.some((x) => !have().includes(x));
-  return `<button class="card plan" data-plan="${esc(p.id)}"><span class="thumbs">${ex
+  return `<div class="card plan"><span class="thumbs">${ex
     .slice(0, 4)
     .map((e) => `<img src="img/${e[0]}-2.webp" alt="" loading="lazy">`)
     .join(
       '',
-    )}</span><b>${esc(p.name)}</b>${p.text ? `<span>${esc(p.text)}</span>` : ''}<small>${ex.length} exercises, about ${minutes(ex)} min${ex.some((e) => has(e[0], 'h')) ? ', hard' : ''}</small><small class="${miss ? 'miss' : ''}">${mine || (!t.length && p.cat == 'No equipment') ? '' : esc(p.cat) + '. '}${t.length ? (miss ? 'You are missing some of: ' : 'Needs: ') + needText(ex).toLowerCase() : 'No equipment needed'}</small></button>`;
+    )}</span><div class="pname"><button class="open" data-plan="${esc(p.id)}"><b>${esc(p.name)}</b></button>${markBtn(p)}</div>${p.text ? `<span>${esc(p.text)}</span>` : ''}<small>${ex.length} ${ex.length == 1 ? 'exercise' : 'exercises'}, about ${minutes(ex)} min${ex.some((e) => has(e[0], 'h')) ? ', hard' : ''}</small><small class="${miss ? 'miss' : ''}">${mine || (!t.length && p.cat == 'No equipment') ? '' : esc(p.cat) + '. '}${t.length ? (miss ? 'You are missing some of: ' : 'Needs: ') + needText(ex).toLowerCase() : 'No equipment needed'}</small></div>`;
 };
 function choose() {
   const mine = own(),
@@ -1173,9 +1190,14 @@ function choose() {
   $('pdone').hidden = !done;
   if (done)
     $('pdone').innerHTML = `<b>Done today: ${esc(sname(done))}</b><button data-plan="${esc(done.day)}">See it</button>`;
-  $('pown').innerHTML =
+  const saved = favs();
+  $('pfavs').hidden = !saved.length;
+  show('pfav', saved.map((p) => planCard(p, planEx(p.id), !PM[p.id])).join(''));
+  show(
+    'pown',
     mine.map((p) => planCard(p, p.ex, true)).join('') ||
-    '<p class="lead">No plans of your own yet. Make one, or open a ready-made plan and change it to fit you.</p>';
+      '<p class="lead">No plans of your own yet. Make one, or open a ready-made plan and change it to fit you.</p>',
+  );
   const cats = ['all', ...(chose() ? ['fits'] : []), ...new Set(PLANS.map((p) => p.cat))];
   if (!cats.includes(cat)) cat = 'all';
   $('pcats').innerHTML = cats
@@ -1184,11 +1206,25 @@ function choose() {
         `<button data-c="${c}" aria-pressed="${c == cat}" class="${c == cat ? 'on' : ''}">${c == 'all' ? 'All' : c == 'fits' ? 'Fits my equipment' : c}</button>`,
     )
     .join('');
-  $('pready').innerHTML =
+  show(
+    'pready',
     PLANS.map((p) => [p, planEx(p.id)])
       .filter(([p, ex]) => cat == 'all' || (cat == 'fits' ? needs(ex).every((t) => have().includes(t)) : p.cat == cat))
       .map(([p, ex]) => planCard(p, ex))
-      .join('') || '<p class="lead">Nothing here yet.</p>';
+      .join('') || '<p class="lead">Nothing here yet.</p>',
+  );
+  marks();
+}
+/* Saves a plan or takes it off again. Keeps the page still when the list above grows or shrinks. */
+function mark(b) {
+  const id = b.dataset.mark,
+    on = !S['fav-' + id],
+    y = b.getBoundingClientRect().top;
+  put('fav-' + id, on ? { type: 'fav', plan: id } : null);
+  marks();
+  if (b.isConnected) scrollBy({ top: b.getBoundingClientRect().top - y, behavior: 'instant' });
+  else document.querySelector(`[data-mark="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  say(on ? 'Saved. You’ll find it at the top of Workouts.' : 'Removed from your saved plans.');
 }
 $('pcats').onclick = (e) => {
   const b = e.target.closest('button');
@@ -1203,8 +1239,10 @@ const openPlan = (id) => {
   build();
   scrollTo(0, 0);
 };
-['pdone', 'pown', 'pready'].forEach((i) => {
+['pdone', 'pfav', 'pown', 'pready', 'dmark'].forEach((i) => {
   $(i).onclick = (e) => {
+    const m = e.target.closest('[data-mark]');
+    if (m) return mark(m);
     const b = e.target.closest('[data-plan]');
     if (b) openPlan(b.dataset.plan);
   };
@@ -1261,6 +1299,7 @@ function build() {
     ex = curEx();
   $('dt').textContent = cur() ? sname(cur()) : now4().name;
   $('lead').textContent = `${p?.text ? p.text + ' ' : ''}About ${minutes(ex)} minutes. ${needText(ex)}.`;
+  show('dmark', p ? markBtn(p) : '');
   $('pedit').textContent = S['plan-' + day] ? 'Edit plan' : 'Make my own version';
   $('rnd').hidden = day != 'r';
   $('rfocus').innerHTML = Object.entries(FOCUS)
@@ -1283,6 +1322,7 @@ function build() {
 function paint() {
   if (build.k != bkey()) return build();
   if (!day) return choose();
+  marks();
   const s = cur() || { day, ex: curEx(), sets: {}, kg: {} },
     n = ticks(s),
     t = total(s.ex || curEx());
@@ -1525,6 +1565,7 @@ $('pdel').onclick = () => {
     b.textContent = 'Tap again to delete. Your history stays';
     return;
   }
+  if (S['fav-' + pe.id]) put('fav-' + pe.id, null);
   put('plan-' + pe.id, null);
   $('pe').close();
 };

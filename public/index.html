@@ -102,9 +102,13 @@
             <p class="lead">
               Pick what you feel like today. Finished workouts count towards your weekly goal, except stretching.
             </p>
-            <div class="card box done" id="pdone" hidden></div>
+            <div class="card box" id="pdone" hidden></div>
             <div class="acts2">
               <button class="go" id="prnd">Random workout</button><button id="pnew">Make my own plan</button>
+            </div>
+            <div id="pfavs" hidden>
+              <h2 class="sub">Saved plans</h2>
+              <div class="plans" id="pfav"></div>
             </div>
             <h2 class="sub">My plans</h2>
             <div class="plans" id="pown"></div>
@@ -114,7 +118,10 @@
           </div>
           <div id="session" hidden>
             <div class="row top"><button id="back">All workouts</button><button id="pedit">Edit plan</button></div>
-            <h1 id="dt"></h1>
+            <div class="head">
+              <h1 id="dt"></h1>
+              <span id="dmark"></span>
+            </div>
             <p class="lead" id="lead"></p>
             <div class="card box" id="rnd" hidden>
               <label class="line" id="rfw"
