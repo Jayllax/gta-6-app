@@ -1,28 +1,17 @@
-import {
-  G,
-  P,
-  D,
-  BIG,
-  NOKG,
-  SLOTS,
-  mk,
-  ONE,
-  GEAR,
-  LIGHT,
-  OWNER_FIRST,
-  COL,
-  COLG,
-  ICOG,
-  ICO,
-  INAME,
-  QI,
-  QC,
-} from './data.js';
+import { G, TOOLS, CARDIO, PLANS, FOCUS, BIG, GEAR, LIGHT, COL, COLG, ICOG, ICO, INAME, QI, QC } from './data.js';
 import { Store } from './store.js';
 
 const $ = (i) => document.getElementById(i),
   E = {};
-G.forEach((g) => g[2].forEach((e) => (E[e[0]] = e)));
+// An exercise is [id, name, position, steps, note, {tools, w, reps, f, g}]
+G.forEach((g) =>
+  g[2].forEach((e) => {
+    E[e[0]] = e;
+    e[5].g = g[0];
+  }),
+);
+const PM = Object.fromEntries(PLANS.map((p) => [p.id, p])),
+  has = (k, f) => E[k][5].f.includes(f);
 const pad = (n) => String(n).padStart(2, '0'),
   iso = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()),
   dt = (s) => new Date(s + 'T12:00'),
@@ -55,13 +44,13 @@ const RAW = {
       } catch {}
     },
   },
-  MINE = ['bw-s', 'bw-d', 'bw-r', 'bw-w'];
+  MINE = ['bw-s', 'bw-d', 'bw-r', 'bw-w', 'bw-f', 'bw-a'];
 let uid = RAW.get('bw-uid') || '',
   me = RAW.get('bw-me') || { name: '', admin: false };
 const mine = (k, u = uid) => (u ? k + ':' + u : k),
   LS = { get: (k) => RAW.get(mine(k)), set: (k, v) => RAW.set(mine(k), v) };
 
-/* Records, one document each. Strength: date-day. Walk: date-walk {type:'walk',date,min}. Own level: habit-id {type:'habit',id,name,goal,icon,color,carry,created}, ticked per day in date-h-id {type:'check',h,date,time}. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
+/* Records, one document each. Strength: date-day. Cardio: one per activity and day. Walk: date-walk {type:'walk',date,min,km}. Others: date-c-activity {type:'cardio',act,name,date,min,km}. Own level: habit-id {type:'habit',id,name,goal,icon,color,carry,created}, ticked per day in date-h-id {type:'check',h,date,time}. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. Workouts since plans came along also keep {name, lv, ex}, so changing a plan never changes history. Own plan: plan-own-id {type:'plan',id,name,lv,ex}. settings can also hold {off, goals:{s:[[week,goal]],c:[...]}, have:'dbh'}. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
    S holds them all, with a copy in localStorage; dirty = ids not yet saved on the server. */
 let S = LS.get('bw-s') || {},
   dirty = new Set(LS.get('bw-d') || []),
@@ -71,21 +60,39 @@ let S = LS.get('bw-s') || {},
   rev = null;
 let today = now(),
   day = null,
-  plan = 'p1',
   chosen = false,
   view = 'home';
 const isD = (s) => typeof s == 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
+/* An exercise in a plan: [exercise, sets, reps, note, rest in seconds] */
 const okX = (x) =>
-  Array.isArray(x) && x.length > 0 && x.every((e) => Array.isArray(e) && E[e[0]] && e[1] > 0 && e[1] < 9);
+  Array.isArray(x) &&
+  x.length > 0 &&
+  x.length <= 30 &&
+  x.every(
+    (e) =>
+      Array.isArray(e) &&
+      E[e[0]] &&
+      Number.isInteger(e[1]) &&
+      e[1] > 0 &&
+      e[1] < 11 &&
+      typeof e[2] == 'string' &&
+      e[2].length < 40 &&
+      (e[4] === undefined || (e[4] >= 0 && e[4] <= 600)),
+  );
 const okS = (s) =>
   s &&
   typeof s == 'object' &&
-  D[s.day] &&
+  typeof s.day == 'string' &&
   isD(s.date) &&
   s.sets &&
   typeof s.sets == 'object' &&
-  (s.day != 'r' || okX(s.ex));
-const okW = (s) => s?.type == 'walk' && isD(s.date) && s.min > 0,
+  (s.ex ? okX(s.ex) : !!PM[s.day]);
+const okP = (s) => s?.type == 'plan' && /^own-[a-z0-9]+$/.test(s.id) && typeof s.name == 'string' && okX(s.ex);
+const okW = (s) =>
+    (s?.type == 'walk' ||
+      (s?.type == 'cardio' && typeof s.act == 'string' && (!s.name || typeof s.name == 'string'))) &&
+    isD(s.date) &&
+    s.min > 0,
   okC = (s) => s?.type == 'settings',
   okN = (n, max) => typeof n == 'number' && n > 0 && n <= max,
   okG = (s) =>
@@ -106,8 +113,16 @@ const okW = (s) => s?.type == 'walk' && isD(s.date) && s.min > 0,
     s.goal <= 7 &&
     isD(s.created),
   okT = (s) => s?.type == 'check' && typeof s.h == 'string' && isD(s.date),
-  ok = (s) => okS(s) || okW(s) || okC(s) || okH(s) || okT(s) || okG(s);
-const exs = (s) => (s.day == 'r' ? s.ex : D[s.day].ex);
+  ok = (s) => okS(s) || okW(s) || okC(s) || okH(s) || okT(s) || okG(s) || okP(s);
+/* Fills in what a plan leaves out: [id, sets, reps?, rest?] -> [id, sets, reps, note, rest] */
+const REST = { cardio: 30, stretch: 10, core: 45, chest: 90, back: 90, legs: 90 };
+const restOf = (k) => (BIG.includes(k) ? 120 : REST[E[k][5].g] || 60);
+const full = ([k, n, reps, rest]) => [k, n, reps || E[k][5].reps, has(k, 'u') ? 'each side' : '', rest ?? restOf(k)];
+const planEx = (id) => (PM[id] ? PM[id].ex.map(full) : S['plan-' + id]?.ex);
+const exs = (s) => s.ex || planEx(s.day);
+const isNum = (t) => /^[\d–]+$/.test(t);
+const goalText = ([, n, reps, x]) =>
+  `${+n} ${n == 1 ? 'set' : 'sets'} × ${esc(reps)}${isNum(reps) ? ' reps' : ''}${x ? ', ' + esc(x) : ''}`;
 const sid = () => today + '-' + day,
   cur = () => S[sid()];
 const ticks = (s) => exs(s).reduce((n, [k, c]) => n + (s.sets[k] || []).slice(0, c).filter(Boolean).length, 0),
@@ -176,9 +191,7 @@ function put(id, v) {
   draw();
 }
 function edit(f) {
-  const s = JSON.parse(
-    JSON.stringify(cur() || { date: today, day, sets: {}, kg: {}, done: false, ...(day == 'r' ? { ex: D.r.ex } : {}) }),
-  );
+  const s = JSON.parse(JSON.stringify(cur() || { date: today, day, ...now4(), sets: {}, kg: {}, done: false }));
   s.kg = s.kg || {};
   f(s);
   chosen = true;
@@ -208,7 +221,6 @@ function take(docs) {
   const first = !loaded;
   loaded = true;
   if (first && !chosen) suggest();
-  else if (day == 'r') draft();
   mirror();
   draw();
 }
@@ -253,6 +265,7 @@ function adopt(s) {
     S = LS.get('bw-s') || {};
     dirty = new Set(LS.get('bw-d') || []);
     ws = LS.get('bw-w') || 0;
+    act = CARDIO[LS.get('bw-a')] ? LS.get('bw-a') : 'walk';
   }
   return true;
 }
@@ -427,6 +440,7 @@ function settings() {
   $('sleave').hidden = me.admin;
   $('speople').hidden = demo || !me.admin;
   gearForm();
+  prefs();
   if (!demo && me.admin) people(Store.people);
 }
 $('slogin').onclick = () => {
@@ -527,6 +541,38 @@ function use(changes) {
 }
 $('us').onchange = (e) => use({ s: e.target.checked });
 $('uc').onchange = (e) => use({ c: e.target.checked });
+/* Settings: weekly goals and equipment */
+function setGoal(t, n) {
+  const w = mon(now()),
+    s = S.settings || {},
+    g = (s.goals?.[t] || []).filter((x) => x[0] < w);
+  put('settings', { ...s, type: 'settings', goals: { ...s.goals, [t]: [...g, [w, n]] } });
+}
+$('gs').onchange = (e) => setGoal('s', +e.target.value);
+$('gc').onchange = (e) => setGoal('c', +e.target.value);
+$('tools').innerHTML = Object.entries(TOOLS)
+  .map(([k, n]) => `<label class="chk"><input type="checkbox" value="${k}"><span>${n}</span></label>`)
+  .join('');
+$('tools').onchange = () =>
+  put('settings', {
+    ...S.settings,
+    type: 'settings',
+    have: [...$('tools').querySelectorAll('input:checked')].map((i) => i.value).join(''),
+  });
+function prefs() {
+  $('us').checked = on('s');
+  $('uc').checked = on('c');
+  $('gsw').hidden = !on('s');
+  $('gcw').hidden = !on('c');
+  $('gs').value = goalAt('s', mon(now()));
+  $('gc').value = goalAt('c', mon(now()));
+  $('tools')
+    .querySelectorAll('input')
+    .forEach((i) => {
+      i.checked = have().includes(i.value);
+    });
+  $('wcard').hidden = !on('s') || !/[db]/.test(have());
+}
 $('wremind').onclick = () => use({ s: false, c: false });
 
 /* Settings: weights */
@@ -549,14 +595,13 @@ function loads(types, max) {
 function choices(k) {
   const g = gear();
   if (g.kind == 'fixed') return [...new Set(g.fixed)].sort((x, y) => x - y).map((w) => [w, null]);
-  const t = [...g.plates].sort((x, y) => y[0] - x[0]).map(([w, n]) => [w, Math.floor(n / (ONE.includes(k) ? 2 : 4))]);
+  const t = [...g.plates].sort((x, y) => y[0] - x[0]).map(([w, n]) => [w, Math.floor(n / (E[k][5].w == '1' ? 2 : 4))]);
   return loads(t, g.max);
 }
 function hint(k) {
   const c = choices(k).map((x) => x[0]);
   if (!c.length) return '';
-  const goal = (me.admin ? OWNER_FIRST : LIGHT)[k];
-  return `Try first: ${c.filter((w) => w <= goal).pop() ?? c[0]} kg`;
+  return `Start light: ${c.filter((w) => w <= (LIGHT[k] || 0)).pop() ?? c[0]} kg`;
 }
 const num = (v) => {
   const n = parseFloat(String(v).replace(',', '.'));
@@ -682,15 +727,23 @@ $('out').onclick = async () => {
   forget();
 };
 
-/* Levels: goal 3 a week each, plus whatever was missed the week before. One per day counts, so a goal never passes 7. */
+/* Levels: a weekly goal for each, plus whatever was missed the week before. One per day counts, so a goal never passes 7. */
+/* The weekly goal is kept per week, so changing it never rewrites earlier weeks */
+const gives = (s) => s.lv ?? PM[s.day]?.lv ?? 's';
+const goalAt = (t, w) => (S.settings?.goals?.[t] || []).filter((x) => x[0] <= w).pop()?.[1] || 3;
 function weeks() {
   const A = {
     s: new Set(
       past()
-        .filter((s) => s.done)
+        .filter((s) => s.done && gives(s) == 's')
         .map((s) => s.date),
     ),
-    c: new Set(walks().map((w) => w.date)),
+    c: new Set([
+      ...walks().map((w) => w.date),
+      ...past()
+        .filter((s) => s.done && gives(s) == 'c')
+        .map((s) => s.date),
+    ]),
   };
   const all = [...past().map((s) => s.date), ...A.c, ...habits().map((h) => h.created)].sort(),
     end = mon(now()),
@@ -701,9 +754,10 @@ function weeks() {
     const o = { w };
     for (const t of ['s', 'c']) {
       if (f[t] === w) carry[t] = 0;
-      const goal = Math.min(7, 3 + carry[t]),
+      const base = goalAt(t, w),
+        goal = Math.min(7, base + carry[t]),
         n = [0, 1, 2, 3, 4, 5, 6].filter((i) => A[t].has(add(w, i))).length;
-      o[t] = { goal, extra: goal - 3, n, lv: Math.min(n, goal) };
+      o[t] = { goal, base, extra: goal - base, n, lv: Math.min(n, goal) };
       carry[t] = goal - Math.min(n, goal);
     }
     out.push(o);
@@ -763,9 +817,14 @@ function home() {
     d = now(),
     left = 7 - ((dt(d).getDay() + 6) % 7),
     ss = past()
-      .filter((s) => s.done)
+      .filter((s) => s.done && gives(s) == 's')
       .map((s) => s.date),
-    wd = walks().map((w) => w.date),
+    wd = [
+      ...walks().map((w) => w.date),
+      ...past()
+        .filter((s) => s.done && gives(s) == 'c')
+        .map((s) => s.date),
+    ],
     sT = ss.includes(d),
     sY = ss.includes(add(d, -1)),
     cT = wd.includes(d);
@@ -781,16 +840,17 @@ function home() {
   // Title and text for today: strength decides if it is in use, otherwise cardio
   const [t1, t2] = !on('s')
     ? cT
-      ? ['Walk done today', 'Nice. Extra walking today adds to the same day.']
-      : ['Ready for a walk?', 'One walk today gives a level.']
+      ? ['Cardio done today', 'Nice. More cardio today adds to the same day.']
+      : ['Ready for some cardio?', 'Any activity today gives a level.']
     : sT && (cT || !on('c'))
       ? ['All done for today', 'Eat, sleep and recover.']
       : sT
-        ? ['Strength done today', 'Rest those muscles tomorrow. A walk still counts today.']
+        ? ['Strength done today', 'Rest those muscles tomorrow. Cardio still counts today.']
         : sY
           ? [
               'Recovery day for strength',
-              'You trained yesterday, so today is a good day ' + (on('c') ? 'for a walk.' : 'to rest.'),
+              'You trained yesterday, so today is a good day ' +
+                (on('c') ? 'for a walk or other easy cardio.' : 'to rest.'),
             ]
           : L.s.lv >= L.s.goal
             ? ['Strength goal reached', 'Extra workouts are a bonus and don’t count towards next week.']
@@ -800,6 +860,10 @@ function home() {
   $('today').hidden = $('week').hidden = $('howsc').hidden = !on('s') && !on('c');
   $('goS').hidden = !on('s');
   $('goC').hidden = !on('c');
+  $('howg').textContent = ['s', 'c']
+    .filter(on)
+    .map((t) => `${goalAt(t, mon(d))} ${NAME[t].toLowerCase()}`)
+    .join(' and ');
   const H = habits(),
     td = H.filter((h) => h.goal == 7 && !S[cid(h, d)]).map((h) => h.name);
   $('todo').textContent = !H.length
@@ -815,16 +879,9 @@ function home() {
         k = S[cid(h, d)];
       return `<div class="card hab" style="--a:${hcol(h)}" data-h="${h.id}"><button class="open" aria-label="${esc(h.name)}, details">${ring(l, esc(h.name), hico(h), hcol(h))}<h2>${esc(h.name)}</h2>${l.extra ? `<p>${l.extra} carried over</p>` : ''}</button><button class="mark ${k ? 'ok' : 'on'}">${k ? '✓ ' + (k.time ? 'Done ' + esc(k.time) : 'Done today') : 'Mark today'}</button></div>`;
     }).join('') + '<button class="add"><span>+</span>Add a level</button>';
-  const c = S[now() + '-' + day],
-    dn = D[day].name;
-  $('goS').textContent = sT
-    ? 'See today’s workout'
-    : c && ticks(c)
-      ? `Continue ${dn}`
-      : day == 'r'
-        ? 'Random workout'
-        : `Start ${P[plan].name}, ${dn}`;
-  $('goC').textContent = cT ? 'Add more walking' : 'Log a walk';
+  const c = past().find((s) => s.date == d && !s.done);
+  $('goS').textContent = c ? `Continue ${sname(c)}` : sT ? 'See today’s workout' : 'Pick a workout';
+  $('goC').textContent = cT ? 'Add more cardio' : 'Log cardio';
   $('dots').innerHTML = [...'MTWTFSS']
     .map((l, i) => {
       const k = add(L.w, i),
@@ -837,7 +894,7 @@ function home() {
   $('carry').hidden = !x.length;
   $('carryT').textContent =
     x.map((t) => `${L[t].extra} ${NAME[t].toLowerCase()}`).join(' and ') +
-    ' from last week. If you were ill or away, you can clear this and go back to 3.';
+    ' from last week. If you were ill or away, you can clear this and go back to your normal goal.';
 }
 $('rings').onclick = (e) => {
   const b = e.target.closest('button');
@@ -1012,24 +1069,37 @@ $('hform').onsubmit = (e) => {
 };
 $('wgear').onclick = () => go('settings');
 $('gear').onclick = () => go('settings');
-$('goS').onclick = () => go('workout');
+$('goS').onclick = () => {
+  const s = past().find((s) => s.date == now());
+  if (s) {
+    today = s.date;
+    day = s.day;
+  }
+  go('workout');
+};
 $('goC').onclick = () => go('cardio');
 $('fresh').onclick = () => {
   const w = mon(now());
   put('settings', { ...S.settings, type: 'settings', fresh: { ...(S.settings?.fresh || {}), s: w, c: w } });
 };
 
-/* Strength */
-function next(p) {
-  const l = past().find((s) => D[s.day].plan == p),
-    ds = P[p].days;
-  return l ? (l.date == today ? l.day : ds[(ds.indexOf(l.day) + 1) % ds.length]) : ds[0];
-}
+/* Workouts: pick a plan (day = its id), then tick off the sets. day is null while choosing. */
+const own = () =>
+  Object.values(S)
+    .filter(okP)
+    .sort((a, b) => a.name.localeCompare(b.name));
+const planOf = (id) => PM[id] || S['plan-' + id];
+const sname = (s) => (s.day == 'r' ? 'Random workout' : s.name || planOf(s.day)?.name || 'Workout');
+/* What is on the list now, and what a new workout remembers */
+const curEx = () => cur()?.ex || (day == 'r' ? rnd.ex : planEx(day)) || [];
+const now4 = () => ({
+  ex: curEx(),
+  name: day == 'r' ? 'Random workout' : planOf(day)?.name || 'Workout',
+  lv: day == 'r' ? 's' : (planOf(day)?.lv ?? 's'),
+});
 function suggest() {
-  let l = past()[0];
-  if (l && l.day == 'r' && l.date != today) l = past().find((s) => s.day != 'r');
-  plan = l ? D[l.day].plan : 'p1';
-  day = next(plan);
+  const s = past().find((s) => s.date == today && !s.done);
+  day = s ? s.day : null;
   build();
 }
 const lastKg = (k) => {
@@ -1037,71 +1107,188 @@ const lastKg = (k) => {
   return s ? s.kg[k] : '';
 };
 const any = (a) => a[Math.floor(Math.random() * a.length)];
+
+/* Equipment: which letters of TOOLS this person has. Until it is chosen, it follows what they have trained with. */
+const have = () =>
+  S.settings?.have ?? [...new Set(past().flatMap((s) => exs(s).flatMap((e) => [...E[e[0]][5].tools])))].join('');
+const chose = () => S.settings?.have !== undefined;
+const can = (k) => [...E[k][5].tools].every((t) => have().includes(t));
+const needs = (ex) => [...new Set(ex.flatMap((e) => [...E[e[0]][5].tools]))].sort();
+const needText = (ex) =>
+  needs(ex)
+    .map((t) => TOOLS[t])
+    .join(', ') || 'No equipment';
+const secs = (reps) => (/min/.test(reps) ? 60 : 1) * (parseInt(reps) || 0);
+const isTime = (reps) => /\d+ (sec|min)$/.test(reps);
+const minutes = (ex) =>
+  Math.max(
+    5,
+    Math.round(
+      ex.reduce((t, e) => t + e[1] * ((isTime(e[2]) ? secs(e[2]) : 40) * (e[3] ? 2 : 1) + (e[4] ?? 60)), 0) / 300,
+    ) * 5,
+  );
+
+/* Random workout */
+let rnd = { focus: LS.get('bw-f') || 'full', ex: [] };
+function pool(g, used) {
+  const all = G.find((x) => x[0] == g)[2].map((e) => e[0]),
+    ok = (k) => !used.includes(k) && !has(k, 'h');
+  if (rnd.focus == 'cali') return all.filter((k) => ok(k) && has(k, 'c') && can(k));
+  if (rnd.focus == 'gym') return all.filter((k) => ok(k) && E[k][5].tools == 'm');
+  return all.filter((k) => ok(k) && can(k));
+}
 function shuffle() {
   const l = past()[0],
-    old = new Set([...(l ? exs(l).map((e) => e[0]) : []), ...D.r.ex.map((e) => e[0])]),
+    old = [...(l ? exs(l).map((e) => e[0]) : []), ...rnd.ex.map((e) => e[0])],
     u = [];
-  SLOTS.forEach((p) => {
-    const f = p.filter((k) => !u.includes(k)),
-      n = f.filter((k) => !old.has(k));
-    u.push(any(n.length ? n : f));
+  (FOCUS[rnd.focus] || FOCUS.full)[1].forEach((g) => {
+    const p = pool(g, u),
+      n = p.filter((k) => !old.includes(k));
+    if (p.length) u.push(any(n.length ? n : p));
   });
-  D.r.ex = u.map(mk);
-  LS.set('bw-r', { date: today, ex: D.r.ex });
+  rnd.ex = u.map((k) => full([k, 3]));
+  LS.set('bw-r', { date: today, focus: rnd.focus, ex: rnd.ex });
 }
 function draft() {
-  const c = S[today + '-r'],
-    l = LS.get('bw-r');
-  if (okS(c)) D.r.ex = c.ex;
-  else if (l?.date == today && okX(l.ex) && l.ex.length == SLOTS.length) D.r.ex = l.ex;
+  const l = LS.get('bw-r');
+  if (l?.date == today && l.focus && okX(l.ex)) rnd = { focus: l.focus, ex: l.ex };
   else shuffle();
 }
-const bkey = () => JSON.stringify([day, D[day].ex, gear()]);
-function build() {
-  if (day == 'r') draft();
-  $('plans').innerHTML = Object.entries(P)
+
+/* Choosing a plan */
+let cat = 'all';
+const planCard = (p, ex, mine) => {
+  const t = needs(ex),
+    miss = chose() && t.some((x) => !have().includes(x));
+  return `<button class="card plan" data-plan="${esc(p.id)}"><span class="thumbs">${ex
+    .slice(0, 4)
+    .map((e) => `<img src="img/${e[0]}-2.webp" alt="" loading="lazy">`)
+    .join(
+      '',
+    )}</span><b>${esc(p.name)}</b>${p.text ? `<span>${esc(p.text)}</span>` : ''}<small>${ex.length} exercises, about ${minutes(ex)} min${ex.some((e) => has(e[0], 'h')) ? ', hard' : ''}</small><small class="${miss ? 'miss' : ''}">${mine || (!t.length && p.cat == 'No equipment') ? '' : esc(p.cat) + '. '}${t.length ? (miss ? 'You are missing some of: ' : 'Needs: ') + needText(ex).toLowerCase() : 'No equipment needed'}</small></button>`;
+};
+function choose() {
+  const mine = own(),
+    done = past().find((s) => s.date == today && s.done);
+  $('pdone').hidden = !done;
+  if (done)
+    $('pdone').innerHTML = `<b>Done today: ${esc(sname(done))}</b><button data-plan="${esc(done.day)}">See it</button>`;
+  $('pown').innerHTML =
+    mine.map((p) => planCard(p, p.ex, true)).join('') ||
+    '<p class="lead">No plans of your own yet. Make one, or open a ready-made plan and change it to fit you.</p>';
+  const cats = ['all', ...(chose() ? ['fits'] : []), ...new Set(PLANS.map((p) => p.cat))];
+  if (!cats.includes(cat)) cat = 'all';
+  $('pcats').innerHTML = cats
     .map(
-      ([k, p]) =>
-        `<button data-p="${k}" aria-pressed="${k == plan}" class="${k == plan ? 'on' : ''}">${p.name}<small>${p.sub}</small></button>`,
+      (c) =>
+        `<button data-c="${c}" aria-pressed="${c == cat}" class="${c == cat ? 'on' : ''}">${c == 'all' ? 'All' : c == 'fits' ? 'Fits my equipment' : c}</button>`,
     )
     .join('');
-  $('days').innerHTML =
-    plan == 'r'
-      ? '<button data-sh="1">Shuffle again</button>'
-      : P[plan].days
-          .map(
-            (d) =>
-              `<button data-d="${d}" aria-pressed="${d == day}" class="${d == day ? 'on' : ''}">${D[d].name}</button>`,
-          )
-          .join('');
-  $('lead').textContent = P[plan].lead;
-  $('dt').textContent = D[day].title;
+  $('pready').innerHTML =
+    PLANS.map((p) => [p, planEx(p.id)])
+      .filter(([p, ex]) => cat == 'all' || (cat == 'fits' ? needs(ex).every((t) => have().includes(t)) : p.cat == cat))
+      .map(([p, ex]) => planCard(p, ex))
+      .join('') || '<p class="lead">Nothing here yet.</p>';
+}
+$('pcats').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (b) {
+    cat = b.dataset.c;
+    choose();
+  }
+};
+const openPlan = (id) => {
+  day = id;
+  chosen = true;
+  build();
+  scrollTo(0, 0);
+};
+['pdone', 'pown', 'pready'].forEach((i) => {
+  $(i).onclick = (e) => {
+    const b = e.target.closest('[data-plan]');
+    if (b) openPlan(b.dataset.plan);
+  };
+});
+$('prnd').onclick = () => openPlan('r');
+$('pnew').onclick = () => editPlan();
+$('back').onclick = () => {
+  day = null;
+  chosen = true;
+  build();
+  scrollTo(0, 0);
+};
+$('pedit').onclick = () => {
+  const p = S['plan-' + day];
+  // A ready-made or random workout is copied, so the original stays
+  editPlan(
+    p || {
+      name: day == 'r' ? 'My random mix' : `My ${planOf(day)?.name.toLowerCase() || 'plan'}`,
+      lv: now4().lv,
+      ex: curEx(),
+    },
+  );
+};
+
+/* The open workout */
+const bkey = () => JSON.stringify([day, curEx(), gear(), rnd.focus]);
+const kgField = (k) => {
+  const w = E[k][5].w,
+    c = w == '1' || w == '2' ? choices(k) : [],
+    f = gear().kind == 'fixed',
+    bar = E[k][5].tools.includes('b');
+  if (!w) return '';
+  const label =
+    !c.length || E[k][5].tools.includes('m')
+      ? w == 'k'
+        ? 'Kettlebell'
+        : 'Weight'
+      : (f ? 'Weight ' : 'Plates ') +
+        (bar ? 'on the bar' : f ? 'per dumbbell' : w == '1' ? 'on one dumbbell' : 'on each dumbbell');
+  const field =
+    c.length && !E[k][5].tools.includes('m')
+      ? `<select id="kg-${k}"><option value="">Choose weight</option>${c.map(([w, p]) => `<option value="${w}">${w} kg${p ? `: ${p.join(' + ')} per side` : ''}</option>`).join('')}</select>`
+      : `<span class="kgin"><input id="kg-${k}" inputmode="decimal" maxlength="6" autocomplete="off"> kg</span>`;
+  return `<label class="kg">${label} ${field}<span class="last"></span></label>`;
+};
+function build() {
+  if (day && day != 'r' && !cur() && !planOf(day)) day = null;
+  if (day == 'r' && !cur() && !rnd.ex.length) draft();
   build.k = bkey();
-  $('list').innerHTML = D[day].ex
+  $('chooser').hidden = !!day;
+  $('session').hidden = !day;
+  if (!day) return choose();
+  const p = planOf(day),
+    ex = curEx();
+  $('dt').textContent = cur() ? sname(cur()) : now4().name;
+  $('lead').textContent = `${p?.text ? p.text + ' ' : ''}About ${minutes(ex)} minutes. ${needText(ex)}.`;
+  $('pedit').textContent = S['plan-' + day] ? 'Edit plan' : 'Make my own version';
+  $('rnd').hidden = day != 'r';
+  $('rfocus').innerHTML = Object.entries(FOCUS)
+    .map(([k, f]) => `<option value="${k}" ${k == rnd.focus ? 'selected' : ''}>${f[0]}</option>`)
+    .join('');
+  $('rtext').textContent = have()
+    ? `Uses what you have: ${[...have()]
+        .map((t) => TOOLS[t]?.toLowerCase())
+        .filter(Boolean)
+        .join(', ')}. Change it in Settings.`
+    : 'Uses no equipment. Tell the app what you have in Settings to get more variety.';
+  $('list').innerHTML = ex
     .map(
-      ([k, n, r, x], j) =>
-        `<div class="ex card" data-k="${k}"><button class="pic" data-how="${k}" aria-label="How to do ${E[k][1]}"><img src="img/${k}-2.jpg" alt=""><span>How to</span></button><div><h3>${E[k][1]}</h3><p class="goal">${+n} sets × ${esc(r)}${x ? ', ' + esc(x) : ' reps'}</p><div class="sets">${Array.from({ length: n }, (_, i) => `<button data-i="${i}" aria-label="Set ${i + 1}">${i + 1}</button>`).join('')}</div>${
-          NOKG.includes(k)
-            ? ''
-            : `<label class="kg">${(gear().kind == 'fixed' ? 'Weight ' : 'Plates ') + (k == 'barbell-curl' ? 'on the bar' : gear().kind == 'fixed' ? 'per dumbbell' : ONE.includes(k) ? 'on one dumbbell' : 'on each dumbbell')} <select id="kg-${k}"><option value="">Choose weight</option>${choices(
-                k,
-              )
-                .map(([w, p]) => `<option value="${w}">${w} kg${p ? `: ${p.join(' + ')} per side` : ''}</option>`)
-                .join('')}</select><span></span></label>`
-        }${day == 'r' ? `<button class="swap" data-j="${j}">Swap this one</button>` : ''}</div></div>`,
+      (e, j) =>
+        `<div class="ex card" data-j="${j}" data-k="${e[0]}"><button class="pic" data-how="${e[0]}" aria-label="How to do ${E[e[0]][1]}"><img src="img/${e[0]}-2.webp" alt=""><span>How to</span></button><div><h3>${E[e[0]][1]}</h3><p class="goal">${goalText(e)}</p><div class="sets">${Array.from({ length: e[1] }, (_, i) => `<button data-i="${i}" aria-label="Set ${i + 1}">${i + 1}</button>`).join('')}</div>${isTime(e[2]) ? `<button class="hold" data-hold="${secs(e[2])}">Start ${esc(e[2])}</button>` : ''}${kgField(e[0])}${day == 'r' ? '<button class="swap">Swap this one</button>' : ''}</div></div>`,
     )
     .join('');
   paint();
 }
 function paint() {
   if (build.k != bkey()) return build();
-  const s = cur() || { day, ex: D[day].ex, sets: {}, kg: {} },
+  if (!day) return choose();
+  const s = cur() || { day, ex: curEx(), sets: {}, kg: {} },
     n = ticks(s),
-    t = total(D[day].ex);
+    t = total(s.ex || curEx());
   $('count').textContent = `${n} of ${t} sets done. Tap a number when you finish that set.`;
   $('fill').style.width = (n / t) * 100 + '%';
-  const sh = document.querySelector('[data-sh]');
-  if (sh) sh.hidden = n > 0;
+  $('rsh').hidden = $('rfw').hidden = n > 0 || !!s.done;
   document.querySelectorAll('#list .ex').forEach((x) => {
     const k = x.dataset.k,
       a = s.sets[k] || [];
@@ -1118,105 +1305,323 @@ function paint() {
     x.classList.toggle('done', all);
     const w = x.querySelector('.swap');
     if (w) w.hidden = some || !!s.done;
-    const i = x.querySelector('select');
+    const i = x.querySelector('.kg select, .kg input');
     if (i) {
       const l = lastKg(k),
         v = s.kg?.[k] || '';
       if (document.activeElement != i) {
-        if (v && ![...i.options].some((o) => o.value == v)) i.add(new Option(v + ' kg', v));
+        if (v && i.options && ![...i.options].some((o) => o.value == v)) i.add(new Option(v + ' kg', v));
         i.value = v;
       }
-      x.querySelector('.kg span').textContent = l ? `Last time: ${l} kg` : hint(k);
+      x.querySelector('.last').textContent = l ? `Last time: ${l} kg` : hint(k);
     }
   });
-  $('finish').textContent = s.done ? 'Continue this workout' : 'Finish and level up';
+  $('finish').textContent = s.done
+    ? 'Continue this workout'
+    : gives(s.date ? s : now4())
+      ? 'Finish and level up'
+      : 'Finish';
   $('finish').disabled = !n;
   $('finish').style.opacity = n ? 1 : 0.5;
-  const ds = P[plan].days,
-    nx = ds[(ds.indexOf(day) + 1) % ds.length];
   $('msg').hidden = !s.done;
-  $('msg').textContent = s.done
-    ? `Workout done: ${n} of ${t} sets.${day == 'r' ? '' : ` Next time: ${D[nx].name}.`}`
-    : '';
+  $('msg').textContent = s.done ? `Workout done: ${n} of ${t} sets.` : '';
 }
-$('plans').onclick = (e) => {
-  const b = e.target.closest('button');
-  if (b) {
-    plan = b.dataset.p;
-    day = next(plan);
-    chosen = true;
-    build();
-  }
-};
-$('days').onclick = (e) => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  if (b.dataset.sh) {
-    if (cur()) put(sid(), null);
-    shuffle();
-  } else day = b.dataset.d;
-  chosen = true;
+$('rsh').onclick = () => {
+  if (cur()) put(sid(), null);
+  shuffle();
   build();
 };
+$('rfocus').onchange = (e) => {
+  rnd.focus = e.target.value;
+  LS.set('bw-f', rnd.focus);
+  if (cur()) put(sid(), null);
+  shuffle();
+  build();
+};
+const lvn = () => {
+  const t = gives(cur() || now4());
+  return t ? [t, level()[t].n] : null;
+};
+/* Sets are saved per exercise, so the same exercise twice in a plan shares its ticks. The builder does not allow that. */
+function tickSet(k, i, value) {
+  const c = curEx().find((x) => x[0] == k)[1],
+    before = lvn();
+  let on;
+  edit((s) => {
+    const a = Array.from({ length: c }, (_, j) => (s.sets[k]?.[j] ? 1 : 0));
+    on = a[i] = value ?? (a[i] ? 0 : 1);
+    s.sets[k] = a;
+    if (!on) s.done = false;
+    if (ticks(s) == total(exs(s))) s.done = true;
+    if (on && E[k][5].w && !s.kg[k] && lastKg(k)) s.kg[k] = lastKg(k);
+  });
+  if (on && !cur().done) rest(curEx().find((x) => x[0] == k)[4] ?? restOf(k));
+  else stop();
+  if (before) levelUp(...before);
+}
 $('list').onclick = (e) => {
   const h = e.target.closest('[data-how]');
-  if (h) {
-    $('how').innerHTML = card(E[h.dataset.how]);
-    $('dlg').showModal();
-    return;
-  }
-  const w = e.target.closest('.swap');
-  if (w) {
-    const j = +w.dataset.j,
-      u = D.r.ex.map((x) => x[0]);
-    D.r.ex = D.r.ex.map((x, i) =>
-      i == j
-        ? mk(any(SLOTS[j].filter((k) => !u.includes(k)).concat(SLOTS[j].every((k) => u.includes(k)) ? [x[0]] : [])))
-        : x,
-    );
-    LS.set('bw-r', { date: today, ex: D.r.ex });
+  if (h) return how(h.dataset.how);
+  const x = e.target.closest('.ex');
+  if (!x) return;
+  const k = x.dataset.k;
+  if (e.target.closest('.swap')) {
+    const u = rnd.ex.map((x) => x[0]),
+      p = pool(E[k][5].g, u);
+    if (!p.length) return say('There is nothing else to swap with. Add more equipment in Settings.');
+    const ex = curEx().map((o) => (o[0] == k ? full([any(p), o[1]]) : o));
+    rnd.ex = ex;
+    LS.set('bw-r', { date: today, focus: rnd.focus, ex });
     if (cur())
       edit((s) => {
-        s.ex = D.r.ex;
+        s.ex = ex;
       });
     else build();
     return;
   }
+  const t = e.target.closest('.hold');
+  if (t) {
+    const i = (cur()?.sets[k] || []).concat(Array(10).fill(0)).findIndex((v) => !v),
+      n = curEx().find((x) => x[0] == k)[1];
+    return rest(+t.dataset.hold, 'Go', () => i < n && tickSet(k, i, 1));
+  }
   const b = e.target.closest('.sets button');
-  if (!b) return;
-  const k = b.closest('.ex').dataset.k,
-    i = +b.dataset.i,
-    c = D[day].ex.find((x) => x[0] == k)[1],
-    before = level().s.n;
-  let on;
-  edit((s) => {
-    const a = Array.from({ length: c }, (_, j) => (s.sets[k]?.[j] ? 1 : 0));
-    on = a[i] = a[i] ? 0 : 1;
-    s.sets[k] = a;
-    if (!on) s.done = false;
-    if (ticks(s) == total(exs(s))) s.done = true;
-    if (on && !NOKG.includes(k) && !s.kg[k] && lastKg(k)) s.kg[k] = lastKg(k);
-  });
-  if (on && !cur().done) rest(BIG.includes(k) ? 120 : 60);
-  else stop();
-  levelUp('s', before);
+  if (b) tickSet(k, +b.dataset.i);
 };
 $('list').addEventListener('change', (e) => {
   const k = e.target.closest('.ex').dataset.k,
-    v = e.target.value;
+    v = e.target.tagName == 'INPUT' ? String(num(e.target.value) || '') : e.target.value;
   e.target.blur();
   edit((s) => {
     s.kg[k] = v;
   });
 });
 $('finish').onclick = () => {
-  const b = level().s.n;
+  const b = lvn();
   edit((s) => {
     s.done = !s.done;
   });
   stop();
-  levelUp('s', b);
+  if (b) levelUp(...b);
 };
+function how(k) {
+  $('how').innerHTML = card(E[k]);
+  $('dlg').showModal();
+}
+
+/* Exercise list with search and filters, used by the library and the plan builder */
+const F = { lib: { g: 'chest', q: '' }, pick: { g: 'all', q: '' } };
+const GN = Object.fromEntries(G.map((g) => [g[0], g[1]]));
+function find({ g, q, mine }) {
+  const w = q.toLowerCase().split(/\s+/).filter(Boolean);
+  return G.flatMap((x) => x[2]).filter((e) => {
+    const o = e[5],
+      text = (
+        e[1] +
+        ' ' +
+        GN[o.g] +
+        ' ' +
+        ([...o.tools].map((t) => TOOLS[t]).join(' ') || 'no equipment') +
+        (o.f.includes('c') ? ' calisthenics' : '')
+      ).toLowerCase();
+    return (
+      (w.length ? w.every((x) => text.includes(x)) : true) &&
+      (g == 'all' ||
+        o.g == g ||
+        (g == 'cali' && o.f.includes('c')) ||
+        (g == 'none' && !o.tools) ||
+        (g == 'gym' && o.tools.includes('m'))) &&
+      (!mine || can(e[0]))
+    );
+  });
+}
+const chips = (f, all) =>
+  [
+    ...(all ? [['all', 'All']] : []),
+    ...G.map((g) => [g[0], g[1]]),
+    ['cali', 'Calisthenics'],
+    ['none', 'No equipment'],
+    ['gym', 'Gym machines'],
+  ]
+    .map(
+      ([k, n]) =>
+        `<button type="button" data-g="${k}" aria-pressed="${k == f.g}" class="${k == f.g ? 'on' : ''}">${n}</button>`,
+    )
+    .join('');
+const tags = (e) =>
+  [[...e[5].tools].map((t) => TOOLS[t]).join(', ') || 'No equipment', e[5].f.includes('h') && 'Hard']
+    .filter(Boolean)
+    .join('. ');
+
+/* Plan builder */
+let pe = null;
+function editPlan(p) {
+  const parse = ([k, n, reps, x, rest]) => {
+    const m = reps.match(/^(\d+)(?:–(\d+))?(?: (sec|min))?$/);
+    return {
+      k,
+      n,
+      mode: !m ? 'max' : m[3] || 'reps',
+      a: m ? +m[1] : 10,
+      b: m?.[2] ? +m[2] : 0,
+      rest: rest ?? restOf(k),
+    };
+  };
+  pe = { id: p?.id, name: p?.name || '', lv: p ? (p.lv ?? 's') : 's', ex: (p?.ex || []).map(parse) };
+  $('pname').value = pe.name;
+  $('plv').value = pe.lv;
+  $('pt').textContent = pe.id ? 'Edit plan' : 'New plan';
+  $('pdel').hidden = !pe.id;
+  delete $('pdel').dataset.y;
+  $('pdel').textContent = 'Delete plan';
+  $('perr').textContent = '';
+  drawPlan();
+  $('pe').showModal();
+  $('pe').scrollTop = 0;
+}
+const opt = (v, cur, t = v) => `<option value="${v}" ${v == cur ? 'selected' : ''}>${t}</option>`;
+const RESTS = [0, 10, 15, 20, 30, 45, 60, 90, 120, 150, 180, 240, 300];
+function drawPlan() {
+  $('pex').innerHTML =
+    pe.ex
+      .map((x, j) => {
+        const e = E[x.k],
+          rests = RESTS.includes(x.rest) ? RESTS : [...RESTS, x.rest].sort((a, b) => a - b);
+        return `<li data-j="${j}"><div class="ptop"><img src="img/${x.k}-2.webp" alt=""><b>${e[1]}</b><button type="button" data-do="up" aria-label="Move up" ${j ? '' : 'disabled'}>↑</button><button type="button" data-do="down" aria-label="Move down" ${j < pe.ex.length - 1 ? '' : 'disabled'}>↓</button><button type="button" data-do="rm" aria-label="Remove ${e[1]}">×</button></div>
+<div class="pset"><label>Sets<select data-f="n">${Array.from({ length: 10 }, (_, i) => opt(i + 1, x.n)).join('')}</select></label><label>Count<select data-f="mode">${opt('reps', x.mode, 'Reps')}${opt('sec', x.mode, 'Seconds')}${opt('min', x.mode, 'Minutes')}${opt('max', x.mode, 'Max')}</select></label>${x.mode == 'max' ? '' : `<label>${x.mode == 'reps' ? 'From' : 'Time'}<input data-f="a" inputmode="numeric" maxlength="3" value="${x.a}"></label>${x.mode == 'reps' ? `<label>To<input data-f="b" inputmode="numeric" maxlength="3" value="${x.b || ''}" placeholder="–"></label>` : ''}`}<label>Rest<select data-f="rest">${rests.map((r) => opt(r, x.rest, r < 60 ? r + ' s' : r / 60 + ' min')).join('')}</select></label></div></li>`;
+      })
+      .join('') || '<li class="lead">No exercises yet.</li>';
+}
+$('pex').onclick = (e) => {
+  const b = e.target.closest('[data-do]');
+  if (!b) return;
+  const j = +b.closest('li').dataset.j,
+    [x] = pe.ex.splice(j, 1);
+  if (b.dataset.do != 'rm') pe.ex.splice(j + (b.dataset.do == 'up' ? -1 : 1), 0, x);
+  drawPlan();
+};
+$('pex').onchange = (e) => {
+  const f = e.target.dataset.f,
+    x = pe.ex[+e.target.closest('li').dataset.j];
+  if (!f) return;
+  if (f == 'mode') {
+    x.mode = e.target.value;
+    x.a = { reps: 8, sec: 30, min: 5, max: 10 }[x.mode];
+    x.b = x.mode == 'reps' ? 12 : 0;
+    drawPlan();
+  } else x[f] = Math.max(0, parseInt(e.target.value) || 0);
+};
+$('pname').oninput = (e) => {
+  pe.name = e.target.value;
+};
+$('plv').onchange = (e) => {
+  pe.lv = e.target.value;
+};
+$('pcancel').onclick = () => $('pe').close();
+$('pdel').onclick = () => {
+  const b = $('pdel');
+  if (!b.dataset.y) {
+    b.dataset.y = 1;
+    b.textContent = 'Tap again to delete. Your history stays';
+    return;
+  }
+  put('plan-' + pe.id, null);
+  $('pe').close();
+};
+$('psave').onclick = () => {
+  const name = pe.name.trim(),
+    err = !name
+      ? 'Give your plan a name.'
+      : !pe.ex.length
+        ? 'Add at least one exercise.'
+        : pe.ex.some((x) => x.mode != 'max' && !x.a)
+          ? 'Fill in the reps or time for every exercise.'
+          : '';
+  $('perr').textContent = err;
+  if (err) return;
+  const id = pe.id || 'own-' + Date.now().toString(36);
+  put('plan-' + id, {
+    type: 'plan',
+    id,
+    name: name.slice(0, 40),
+    lv: pe.lv,
+    ex: pe.ex.map((x) => [
+      x.k,
+      x.n || 1,
+      x.mode == 'max'
+        ? 'as many as you can'
+        : x.mode == 'reps'
+          ? x.b > x.a
+            ? `${x.a}–${x.b}`
+            : String(x.a)
+          : `${x.a} ${x.mode}`,
+      has(x.k, 'u') ? 'each side' : '',
+      x.rest,
+    ]),
+  });
+  $('pe').close();
+  // If today's workout has already started, it keeps the exercises it started with
+  openPlan(id);
+};
+function drawPick() {
+  $('kchips').innerHTML = chips(F.pick, true);
+  const l = find({ ...F.pick, mine: $('kmine').checked });
+  $('kn').textContent = l.length == 1 ? '1 exercise' : `${l.length} exercises`;
+  $('klist').innerHTML = l
+    .map((e) => {
+      const on = pe.ex.some((x) => x.k == e[0]);
+      return `<li><button type="button" class="kinfo" data-how="${e[0]}" aria-label="How to do ${e[1]}"><img src="img/${e[0]}-2.webp" alt="" loading="lazy"></button><span><b>${e[1]}</b><small>${GN[e[5].g]}. ${tags(e)}</small></span><button type="button" data-k="${e[0]}" class="${on ? 'on' : ''}" aria-pressed="${on}" aria-label="${on ? 'Remove' : 'Add'} ${e[1]}">${on ? '✓' : '+'}</button></li>`;
+    })
+    .join('');
+}
+$('padd').onclick = () => {
+  $('kmine').checked = chose();
+  $('kq').value = F.pick.q = '';
+  drawPick();
+  $('pick').showModal();
+};
+$('kq').oninput = (e) => {
+  F.pick.q = e.target.value;
+  drawPick();
+};
+$('kmine').onchange = drawPick;
+$('kchips').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  F.pick.g = b.dataset.g;
+  const x = $('kchips').scrollLeft;
+  drawPick();
+  $('kchips').scrollLeft = x;
+};
+$('klist').onclick = (e) => {
+  const h = e.target.closest('[data-how]');
+  if (h) return how(h.dataset.how);
+  const b = e.target.closest('[data-k]');
+  if (!b) return;
+  const k = b.dataset.k,
+    i = pe.ex.findIndex((x) => x.k == k);
+  if (i >= 0) pe.ex.splice(i, 1);
+  else {
+    if (pe.ex.length >= 30) return;
+    const [, , reps, , rest] = full([k, 3]),
+      m = reps.match(/^(\d+)(?:–(\d+))?(?: (sec|min))?$/);
+    pe.ex.push({
+      k,
+      n: m[3] == 'min' || E[k][5].g == 'stretch' ? 1 : 3,
+      mode: m[3] || 'reps',
+      a: +m[1],
+      b: +m[2] || 0,
+      rest,
+    });
+  }
+  const on = i < 0;
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', on);
+  b.textContent = on ? '✓' : '+';
+  $('kdone').textContent = `Done (${pe.ex.length} in the plan)`;
+};
+$('kdone').onclick = () => $('pick').close();
+$('pick').onclose = drawPlan;
 
 /* Rest timer */
 let until = 0,
@@ -1227,14 +1632,25 @@ const clock = () => {
   const r = Math.ceil((until - Date.now()) / 1000);
   if (r <= 0) {
     clearInterval(tick);
-    $('clock').textContent = 'Go!';
     beep();
+    const f = after;
+    after = null;
+    if (f) {
+      stop();
+      f();
+      return;
+    }
+    $('clock').textContent = 'Go!';
     tick = setTimeout(stop, 5000);
     return;
   }
   $('clock').textContent = mmss(r);
 };
-function rest(s) {
+let after = null;
+function rest(s, label = 'Rest', then = null) {
+  if (!s) return stop();
+  after = then;
+  $('rlabel').textContent = label;
   clearInterval(tick);
   try {
     ac = ac || new AudioContext();
@@ -1265,36 +1681,97 @@ function beep() {
   } catch {}
 }
 $('skip').onclick = stop;
-$('more').onclick = () => rest(Math.max(0, (until - Date.now()) / 1000) + 30);
+$('more').onclick = () => rest(Math.max(0, (until - Date.now()) / 1000) + 30, $('rlabel').textContent, after);
 
-/* Cardio: the walk start time is kept, so the clock is right even if the phone was locked */
-let ws = LS.get('bw-w') || 0;
-const walkMin = () => Math.min(300, Math.max(1, Math.round((Date.now() - ws) / 60000)));
+/* Cardio: pick an activity, then use the timer or type the minutes.
+   The start time is kept, so the clock is right even if the phone was locked. */
+let ws = LS.get('bw-w') || 0,
+  act = LS.get('bw-a') || 'walk',
+  allActs = false;
+if (!CARDIO[act]) act = 'walk';
+const MAXMIN = 720;
+const aname = (w) => (w.type == 'walk' ? CARDIO.walk : w.name || CARDIO[w.act] || 'Cardio');
+/* "Run, 30 min, 5 km (6:00 per km)" */
+const atext = (w) => {
+  const km = +w.km || 0,
+    pace = km && ['run', 'walk'].includes(w.act || 'walk') ? ` (${mmss(Math.round((w.min * 60) / km))} per km)` : '';
+  return `${aname(w)}, ${+w.min} min${km ? `, ${km} km${pace}` : ''}`;
+};
+const startedMin = () => Math.min(MAXMIN, Math.max(1, Math.round((Date.now() - ws) / 60000)));
 function wclock() {
-  if (ws) $('wt').textContent = mmss(Math.floor((Date.now() - ws) / 1000));
+  if (!ws) return;
+  const t = Math.floor((Date.now() - ws) / 1000);
+  $('wt').textContent = t < 3600 ? mmss(t) : `${Math.floor(t / 3600)}:${pad(Math.floor(t / 60) % 60)}:${pad(t % 60)}`;
 }
 setInterval(wclock, 1000);
+const actId = (d) => d + (act == 'walk' ? '-walk' : '-c-' + act);
 function log(m) {
   const d = now(),
-    id = d + '-walk',
-    b = level().c.n;
-  put(id, { type: 'walk', date: d, min: Math.min(999, (S[id]?.min || 0) + m) });
+    id = actId(d),
+    b = level().c.n,
+    km = num($('wkm').value),
+    old = S[id],
+    name = act == 'other' ? $('wname').value.trim().slice(0, 30) || old?.name || '' : '';
+  put(id, {
+    ...(act == 'walk' ? { type: 'walk' } : { type: 'cardio', act }),
+    ...(name ? { name } : {}),
+    date: d,
+    min: Math.min(MAXMIN, (old?.min || 0) + m),
+    ...(km || old?.km ? { km: r2((old?.km || 0) + Math.min(km, 500)) } : {}),
+  });
+  $('wkm').value = '';
   levelUp('c', b);
 }
 function cardio() {
   const l = level().c,
-    w = S[now() + '-walk'];
-  $('cl').textContent = `Level ${l.lv}/${l.goal} this week. A day with a logged walk counts as one level.`;
-  $('wgo').textContent = ws ? 'Finish and level up' : 'Start walk';
+    td = Object.entries(S).filter(([, w]) => okW(w) && w.date == now());
+  $('cl').textContent = `Level ${l.lv}/${l.goal} this week. Any cardio counts, with one level per day.`;
+  // The ones used lately come first, so most people never need the full list
+  const used = walks()
+      .sort((x, y) => y.date.localeCompare(x.date))
+      .map((w) => w.act || 'walk'),
+    first = [...new Set([act, ...used, 'walk', 'run', 'cycle', 'swim', 'gym'])].filter((k) => CARDIO[k]),
+    show = allActs ? [...new Set([...first, ...Object.keys(CARDIO)])] : first.slice(0, 5);
+  $('acts').innerHTML =
+    show
+      .sort((x, y) => Object.keys(CARDIO).indexOf(x) - Object.keys(CARDIO).indexOf(y))
+      .map(
+        (k) => `<button data-a="${k}" aria-pressed="${k == act}" class="${k == act ? 'on' : ''}">${CARDIO[k]}</button>`,
+      )
+      .join('') +
+    `<button class="more" data-more="1" aria-expanded="${allActs}">${allActs ? 'Fewer' : 'More'}</button>`;
+  $('wnw').hidden = act != 'other';
+  $('wgo').textContent = ws ? 'Finish and level up' : 'Start';
   $('wx').hidden = !ws;
   if (ws) wclock();
   else $('wt').textContent = '0:00';
-  $('wtoday').hidden = !w;
-  $('wtx').textContent = w ? `Today: ${w.min} min walked` : '';
+  $('wtoday').hidden = !td.length;
+  $('wtx').innerHTML = td
+    .map(([id, w]) => `<li><span>${esc(atext(w))}</span><button data-id="${esc(id)}">Remove</button></li>`)
+    .join('');
+  $('cplans').hidden = !on('s');
 }
+$('acts').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.more) allActs = !allActs;
+  else {
+    act = b.dataset.a;
+    allActs = false;
+    LS.set('bw-a', act);
+  }
+  cardio();
+};
+$('cplans').onclick = () => {
+  cat = 'Cardio';
+  day = null;
+  chosen = true;
+  build();
+  go('workout');
+};
 $('wgo').onclick = () => {
   if (ws) {
-    const m = walkMin();
+    const m = startedMin();
     ws = 0;
     LS.set('bw-w', 0);
     log(m);
@@ -1309,9 +1786,9 @@ $('wx').onclick = () => {
   LS.set('bw-w', 0);
   cardio();
 };
-const mv = () => parseInt($('wmin').value) || 0,
+const mv = () => Math.min(MAXMIN, parseInt($('wmin').value) || 0),
   ml = () => {
-    $('wlog').textContent = mv() ? `Log ${mv()} min` : 'Log walk';
+    $('wlog').textContent = mv() ? `Log ${mv()} min` : 'Log it';
     $('wlog').disabled = !mv();
     document.querySelectorAll('#mins button').forEach((b) => b.classList.toggle('on', +b.textContent == mv()));
   };
@@ -1328,21 +1805,36 @@ $('wmin').oninput = () => {
   ml();
 };
 $('wlog').onclick = () => log(mv());
-$('wdel').onclick = () => put(now() + '-walk', null);
+$('wtx').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (b) put(b.dataset.id, null);
+};
 
 /* Library */
-function card([k, n, b, s, x]) {
-  return `<div class="pics">${[1, 2].map((i) => `<figure><img src="img/${k}-${i}.jpg" width="575" height="500" alt="${n}, position ${i}"><figcaption>${(k == 'incline-curl' ? ['One arm', 'Other arm'] : ['Start', 'Finish'])[i - 1]}</figcaption></figure>`).join('')}</div><h3>${n}</h3><p class="goal">${b}</p><ol>${s.map((q) => `<li>${q}</li>`).join('')}</ol>${x ? `<p class="note">${x}</p>` : ''}`;
+function card([k, n, b, s, x, o]) {
+  const c = o.f.includes('n') ? ['', ''] : o.f.includes('a') ? ['One side', 'Other side'] : ['Start', 'Finish'];
+  return `<div class="pics">${[1, 2].map((i) => `<figure><img src="img/${k}-${i}.webp" width="460" height="400" loading="lazy" alt="${n}, position ${i}">${c[i - 1] ? `<figcaption>${c[i - 1]}</figcaption>` : ''}</figure>`).join('')}</div><h3>${n}</h3><p class="goal">${b}</p><p class="note">${tags(E[k])}</p>${s.length ? `<ol>${s.map((q) => `<li>${q}</li>`).join('')}</ol>` : '<p class="note">Follow the instructions on the machine, or ask the staff. Start light.</p>'}${x ? `<p class="note">${x}</p>` : ''}`;
 }
-$('jump').innerHTML = G.map((g) => `<button data-g="${g[0]}">${g[1]}</button>`).join('');
+function drawLib() {
+  $('jump').innerHTML = chips(F.lib);
+  const l = find({ ...F.lib, g: F.lib.q ? 'all' : F.lib.g, mine: $('lmine').checked });
+  $('ln').textContent = l.length == 1 ? '1 exercise' : `${l.length} exercises`;
+  $('lib').innerHTML = l.map((e) => `<article class="how card">${card(e)}</article>`).join('');
+}
 $('jump').onclick = (e) => {
   const b = e.target.closest('button');
-  if (b) $('g-' + b.dataset.g).scrollIntoView();
+  if (!b) return;
+  F.lib = { g: b.dataset.g, q: '' };
+  $('lq').value = '';
+  const x = $('jump').scrollLeft;
+  drawLib();
+  $('jump').scrollLeft = x;
 };
-$('lib').innerHTML = G.map(
-  ([id, t, es]) =>
-    `<section id="g-${id}"><h2>${t}</h2><div class="grid">${es.map((e) => `<article class="how card">${card(e)}</article>`).join('')}</div></section>`,
-).join('');
+$('lq').oninput = (e) => {
+  F.lib.q = e.target.value.trim();
+  drawLib();
+};
+$('lmine').onchange = drawLib;
 $('shut').onclick = () => $('dlg').close();
 $('dlg').onclick = (e) => {
   if (e.target == $('dlg')) $('dlg').close();
@@ -1366,7 +1858,9 @@ function hist() {
     .join('');
   const it = [
     ...past().map((s) => ({ id: s.date + '-' + s.day, date: s.date, at: s.at, s })),
-    ...walks().map((w) => ({ id: w.date + '-walk', date: w.date, at: w.at, w })),
+    ...Object.entries(S)
+      .filter(([, w]) => okW(w))
+      .map(([id, w]) => ({ id, date: w.date, at: w.at, w })),
   ].sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at);
   $('logs').innerHTML = it.length
     ? it
@@ -1374,10 +1868,8 @@ function hist() {
           ({ id, date, s, w }) =>
             `<div class="log card ${w ? 'cardio' : ''}" data-id="${esc(id)}"><h3>${esc(fmt(date, { weekday: 'long', day: 'numeric', month: 'long' }))}</h3>${
               w
-                ? `<p class="goal">Walk, ${+w.min} min</p>`
-                : `<p class="goal">${s.day == 'r' ? 'Random workout' : P[D[s.day].plan].name + ', ' + D[s.day].title}</p><ul>${exs(
-                    s,
-                  )
+                ? `<p class="goal">${esc(atext(w))}</p>`
+                : `<p class="goal">${esc(sname(s))}</p><ul>${exs(s)
                     .filter((e) => (s.sets[e[0]] || []).some(Boolean))
                     .map(
                       ([k]) =>
@@ -1389,7 +1881,7 @@ function hist() {
             }<button data-del="1">Delete</button></div>`,
         )
         .join('')
-    : `<p class="lead" style="margin-top:16px">${on('s') || on('c') ? 'Your workouts and walks show up here.' : 'See each of your levels week by week above.'}</p>`;
+    : `<p class="lead" style="margin-top:16px">${on('s') || on('c') ? 'Your workouts and cardio show up here.' : 'See each of your levels week by week above.'}</p>`;
 }
 $('logs').onclick = (e) => {
   const b = e.target.closest('button');
@@ -1419,8 +1911,7 @@ function draw() {
   if (view == 'history') hist();
   if (view == 'settings') {
     gearForm();
-    $('us').checked = on('s');
-    $('uc').checked = on('c');
+    prefs();
   }
 }
 /* Strength and cardio can be switched off in Settings, for example to use the app only for reminders */
@@ -1447,13 +1938,14 @@ function route() {
     );
   draw();
   if (view == 'settings') settings();
+  if (view == 'exercises') drawLib();
   scrollTo(0, 0);
 }
 addEventListener('hashchange', () => (linkCode() ? location.reload() : opened && route()));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   const t = now();
-  if (t != today && !(cur() && !cur().done && Date.now() - cur().at < 4 * 36e5)) {
+  if (t != today && !(day && cur() && !cur().done && Date.now() - cur().at < 4 * 36e5)) {
     today = t;
     chosen = false;
     suggest();
@@ -1465,7 +1957,13 @@ function start() {
   for (const k in S) if (!ok(S[k])) delete S[k];
   suggest();
   ml();
+  setTimeout(warm, 4000);
   route();
+}
+/* Keeps the pictures of your own plans and latest workouts on the device, so they show without internet */
+function warm() {
+  const k = new Set([...own().flatMap((p) => p.ex), ...past().slice(0, 6).flatMap(exs)].map((e) => e[0]));
+  [...k].slice(0, 60).forEach((k) => [1, 2].forEach((i) => fetch(`img/${k}-${i}.webp`).catch(() => {})));
 }
 let shown = now();
 setInterval(() => {

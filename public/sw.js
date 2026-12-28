@@ -1,12 +1,6 @@
 /* Lets the app open without internet. The newest files are always used when there is a connection. */
-const CACHE = 'bench-v2';
+const CACHE = 'bench-v3';
 const SHELL = ['./', 'css/style.css', 'js/app.js', 'js/data.js', 'js/store.js', 'icons/icons.svg', 'fonts/figtree.woff2', 'manifest.webmanifest'];
-const PICTURES = [
-  'barbell-curl', 'chest-row', 'close-press', 'concentration-curl', 'flat-press', 'fly',
-  'goblet-squat', 'hammer-curl', 'incline-curl', 'incline-press', 'lateral-raise', 'lying-extension',
-  'one-arm-row', 'overhead-extension', 'push-up', 'shoulder-press', 'sit-up', 'split-squat',
-].flatMap((id) => [`img/${id}-1.jpg`, `img/${id}-2.jpg`]);
-
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -15,9 +9,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith('bench-') && k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-      .then(() => caches.open(CACHE))
-      .then((c) => Promise.allSettled(PICTURES.map((p) => c.match(p).then((hit) => hit || c.add(p))))),
+      .then(() => self.clients.claim()),
   );
 });
 
@@ -33,7 +25,7 @@ self.addEventListener('fetch', (e) => {
       return res;
     });
   // Pictures never change, so take them from the phone first
-  const picture = /\.(jpg|png|woff2)$/.test(url.pathname);
+  const picture = /\.(webp|png|woff2)$/.test(url.pathname);
   e.respondWith(picture
     ? caches.match(e.request).then((hit) => hit || fresh())
     : fresh().catch(() => caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || Response.error())));

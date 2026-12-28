@@ -1,6 +1,6 @@
-# Bench workout
+# Get Those Abs 6
 
-A workout app for phone and computer, for you and the people you invite: weekly strength and cardio levels, your own levels, workout plans, set ticking, rest timer, walk timer and history.
+A workout app for phone and computer, for you and the people you invite: weekly strength and cardio levels with your own goals, your own levels, 261 exercises with photos, ready-made plans, a plan builder, random workouts, rest timer, cardio of any kind and history. Works at home, at the gym or just for reminders.
 
 Plain HTML, CSS and JavaScript, with a small PHP file that handles accounts and saving. No build step, no database and nothing to install. Needs PHP 8.1 or newer.
 
@@ -11,7 +11,7 @@ Plain HTML, CSS and JavaScript, with a small PHP file that handles accounts and 
 | `public/` | The website. Only this folder goes on the server. |
 | `public/index.html` | The page |
 | `public/css/style.css` | All styling. Colours are at the top. |
-| `public/js/data.js` | Exercises, plans, plates, icons and colours. Edit this to change the content. |
+| `public/js/data.js` | Exercises, ready-made plans, random workouts, icons and colours. Edit this to change the content. |
 | `public/js/app.js` | How the app works |
 | `public/js/store.js` | Talks to the server |
 | `public/api/index.php` | Accounts, invites and saving. Limits are at the top. |
@@ -35,6 +35,13 @@ The domain must have HTTPS turned on. Login only works over HTTPS.
 ## Put it on the phone
 
 Open the site in Safari, tap Share, then **Add to Home Screen**, and leave **Open as Web App** on.
+
+## Add an exercise or a plan
+
+Everything is in `public/js/data.js`, with an explanation at the top of each list.
+
+- **Exercise:** add a line to its group and put two pictures in `public/img/`, named `<id>-1.webp` and `<id>-2.webp` (460 × 400 pixels). Never change or remove an id that people may have used, because their history points to it.
+- **Plan:** add a line to `PLANS` with an id nobody else uses.
 
 ## Try it on your own computer
 
