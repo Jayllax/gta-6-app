@@ -539,8 +539,7 @@ figcaption {
 #nav div {
   max-width: 560px;
   margin: auto;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  display: flex;
 }
 #nav p {
   display: none;
@@ -1057,4 +1056,15 @@ a {
 
 body:has(#gate:not([hidden])) {
   padding: 0;
+}
+
+@media (max-width: 899px) {
+  #nav a {
+    flex: 1 1 0;
+  }
+}
+#welcome #wremind {
+  width: 100%;
+  margin-top: 10px;
+  background: none;
 }

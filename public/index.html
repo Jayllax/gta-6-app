@@ -57,7 +57,8 @@
               First tell the app which weights you have, so it can show what to put on. Then start your first workout,
               log a walk or add your own level.
             </p>
-            <button class="go" id="wgear">Set up my weights</button>
+            <button class="go" id="wgear">Set up my weights</button
+            ><button id="wremind">I only want reminders, not workouts</button>
           </div>
           <div class="home">
             <div>
@@ -67,14 +68,14 @@
               <div class="rings" id="habs"></div>
             </div>
             <div>
-              <div class="card box">
+              <div class="card box" id="today">
                 <h3 id="tip"></h3>
                 <p class="lead" id="tip2"></p>
                 <div class="acts">
                   <button class="go" id="goS"></button><button class="go cardio" id="goC">Log a walk</button>
                 </div>
               </div>
-              <div class="card box">
+              <div class="card box" id="week">
                 <h3>Your days</h3>
                 <div class="days" id="dots"></div>
               </div>
@@ -85,7 +86,7 @@
               </div>
               <div class="card box">
                 <h3>How levels work</h3>
-                <p class="lead">
+                <p class="lead" id="howsc">
                   Finish a strength workout or log a walk to gain a level. The goal is 3 of each, Monday to Sunday, with
                   one of each counting per day. Any you miss are added to next week’s goal for that type, up to 7.
                 </p>
@@ -240,6 +241,16 @@
             </div>
             <div>
               <div class="card box">
+                <h3>What you use</h3>
+                <p class="lead">
+                  Switch off what you do not need. Your own levels are always there, so you can use the app just for
+                  reminders. Nothing is deleted, and you can switch it on again any time.
+                </p>
+                <label class="chk"
+                  ><input type="checkbox" id="us" /><span>Strength levels, workouts and exercises</span></label
+                ><label class="chk"><input type="checkbox" id="uc" /><span>Cardio levels and walks</span></label>
+              </div>
+              <div class="card box" data-need="s">
                 <h3>Your weights</h3>
                 <p class="lead">The app uses these to show which weights you can pick.</p>
                 <form id="wform">
@@ -308,11 +319,11 @@
         <div>
           <a href="#home"
             ><svg><use href="icons/icons.svg#i-h" /></svg>Levels</a
-          ><a href="#workout"
+          ><a href="#workout" data-need="s"
             ><svg><use href="icons/icons.svg#i-s" /></svg>Strength</a
-          ><a href="#cardio" class="cardio"
+          ><a href="#cardio" class="cardio" data-need="c"
             ><svg><use href="icons/icons.svg#i-c" /></svg>Cardio</a
-          ><a href="#exercises"
+          ><a href="#exercises" data-need="s"
             ><svg><use href="icons/icons.svg#i-e" /></svg>Exercises</a
           ><a href="#history"
             ><svg><use href="icons/icons.svg#i-l" /></svg>History</a

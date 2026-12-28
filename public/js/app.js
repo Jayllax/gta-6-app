@@ -307,7 +307,13 @@ const GATE = {
     true,
     true,
   ],
-  join: ['Create your account', 'Other people in the app cannot see what you log. ' + NEWPW, 'Create account', true, true],
+  join: [
+    'Create your account',
+    'Other people in the app cannot see what you log. ' + NEWPW,
+    'Create account',
+    true,
+    true,
+  ],
   newpassword: ['Choose a new password', NEWPW, 'Save password', false, true],
   owner: ['New owner password', NEWPW, 'Save password', false, true],
   name: [
@@ -507,6 +513,21 @@ $('plist').onclick = async (e) => {
     $('imsg').textContent = x.message;
   }
 };
+
+/* Settings: what to use. Nothing is deleted, and a level that is switched on again starts with a fresh goal of 3. */
+function use(changes) {
+  const s = S.settings || {},
+    off = { ...s.off },
+    fresh = { ...s.fresh };
+  for (const t in changes) {
+    if (changes[t] && off[t]) fresh[t] = mon(now());
+    off[t] = !changes[t];
+  }
+  put('settings', { ...s, type: 'settings', off, fresh });
+}
+$('us').onchange = (e) => use({ s: e.target.checked });
+$('uc').onchange = (e) => use({ c: e.target.checked });
+$('wremind').onclick = () => use({ s: false, c: false });
 
 /* Settings: weights */
 const gear = () => (okG(S.gear) ? S.gear : GEAR);
@@ -715,6 +736,7 @@ function hweeks(h) {
   return out;
 }
 const hlevel = (h) => hweeks(h).at(-1);
+const on = (t) => !S.settings?.off?.[t];
 const level = () => weeks().at(-1),
   NAME = { s: 'Strength', c: 'Cardio' },
   CV = { s: 'var(--s)', c: 'var(--c)' };
@@ -736,7 +758,7 @@ const ring = (l, name, ic, col) => {
   return `<div class="ring" style="--a:${col}"><svg viewBox="0 0 100 100" role="img" aria-label="${name} level ${l.lv} of ${l.goal}">${Array.from({ length: l.goal }, (_, i) => `<circle cx="50" cy="50" r="44" pathLength="100" class="${i < l.lv ? 'f' : ''}" stroke-dasharray="${g - 2.5} ${100 - g + 2.5}" stroke-dashoffset="${-(i * g + 1.25)}"/>`).join('')}</svg><div><svg viewBox="0 0 24 24" aria-hidden="true"><use href="icons/icons.svg#i-${ic}"/></svg><b>${l.lv}/${l.goal}</b></div></div>`;
 };
 function home() {
-  $('welcome').hidden = !!(S.gear || past().length || walks().length || habits().length);
+  $('welcome').hidden = !!(S.gear || S.settings || past().length || walks().length || habits().length);
   const L = level(),
     d = now(),
     left = 7 - ((dt(d).getDay() + 6) % 7),
@@ -750,31 +772,34 @@ function home() {
   $('range').textContent =
     `${fmt(L.w)} to ${fmt(add(L.w, 6))}. ${left == 1 ? 'Last day!' : left + ' days left, today included.'}`;
   $('rings').innerHTML = ['s', 'c']
+    .filter(on)
     .map((t) => {
       const l = L[t];
       return `<button class="card ${t == 'c' ? 'cardio' : ''}" data-t="${t}">${ring(l, NAME[t], t, CV[t])}<h2>${NAME[t]}</h2><p>${l.lv >= l.goal ? 'Goal complete' : `${l.goal - l.lv} to go`}${l.extra ? `, ${l.extra} carried over` : ''}</p></button>`;
     })
     .join('');
-  $('tip').textContent =
-    sT && cT
-      ? 'All done for today'
+  // Title and text for today: strength decides if it is in use, otherwise cardio
+  const [t1, t2] = !on('s')
+    ? cT
+      ? ['Walk done today', 'Nice. Extra walking today adds to the same day.']
+      : ['Ready for a walk?', 'One walk today gives a level.']
+    : sT && (cT || !on('c'))
+      ? ['All done for today', 'Eat, sleep and recover.']
       : sT
-        ? 'Strength done today'
+        ? ['Strength done today', 'Rest those muscles tomorrow. A walk still counts today.']
         : sY
-          ? 'Recovery day for strength'
+          ? [
+              'Recovery day for strength',
+              'You trained yesterday, so today is a good day ' + (on('c') ? 'for a walk.' : 'to rest.'),
+            ]
           : L.s.lv >= L.s.goal
-            ? 'Strength goal reached'
-            : 'Ready for strength';
-  $('tip2').textContent =
-    sT && cT
-      ? 'Eat, sleep and recover.'
-      : sT
-        ? 'Rest those muscles tomorrow. A walk still counts today.'
-        : sY
-          ? 'You trained yesterday, so today is a good day for a walk.'
-          : L.s.lv >= L.s.goal
-            ? 'Extra workouts are a bonus and don’t count towards next week.'
-            : 'Your muscles have had time to recover.';
+            ? ['Strength goal reached', 'Extra workouts are a bonus and don’t count towards next week.']
+            : ['Ready for strength', 'Your muscles have had time to recover.'];
+  $('tip').textContent = t1;
+  $('tip2').textContent = t2;
+  $('today').hidden = $('week').hidden = $('howsc').hidden = !on('s') && !on('c');
+  $('goS').hidden = !on('s');
+  $('goC').hidden = !on('c');
   const H = habits(),
     td = H.filter((h) => h.goal == 7 && !S[cid(h, d)]).map((h) => h.name);
   $('todo').textContent = !H.length
@@ -805,10 +830,10 @@ function home() {
       const k = add(L.w, i),
         a = ss.includes(k),
         b = wd.includes(k);
-      return `<div class="${k == d ? 'now' : ''}" aria-label="${fmt(k)}: ${[a && 'strength', b && 'cardio'].filter(Boolean).join(' and ') || 'nothing logged'}">${l}<i class="${a ? 's' : ''}"></i><i class="${b ? 'c' : ''}"></i></div>`;
+      return `<div class="${k == d ? 'now' : ''}" aria-label="${fmt(k)}: ${[on('s') && a && 'strength', on('c') && b && 'cardio'].filter(Boolean).join(' and ') || 'nothing logged'}">${l}${on('s') ? `<i class="${a ? 's' : ''}"></i>` : ''}${on('c') ? `<i class="${b ? 'c' : ''}"></i>` : ''}</div>`;
     })
     .join('');
-  const x = ['s', 'c'].filter((t) => L[t].extra);
+  const x = ['s', 'c'].filter((t) => on(t) && L[t].extra);
   $('carry').hidden = !x.length;
   $('carryT').textContent =
     x.map((t) => `${L[t].extra} ${NAME[t].toLowerCase()}`).join(' and ') +
@@ -991,7 +1016,7 @@ $('goS').onclick = () => go('workout');
 $('goC').onclick = () => go('cardio');
 $('fresh').onclick = () => {
   const w = mon(now());
-  put('settings', { type: 'settings', fresh: { ...(S.settings?.fresh || {}), s: w, c: w } });
+  put('settings', { ...S.settings, type: 'settings', fresh: { ...(S.settings?.fresh || {}), s: w, c: w } });
 };
 
 /* Strength */
@@ -1331,7 +1356,7 @@ function hist() {
     .slice(0, 12)
     .map(
       (w, i) =>
-        `<div class="wk"><span>${i ? `${fmt(w.w)} to ${fmt(add(w.w, 6))}` : 'This week'}</span><b>${NAME.s} ${w.s.lv}/${w.s.goal}</b><b class="cardio">${NAME.c} ${w.c.lv}/${w.c.goal}</b>${hw
+        `<div class="wk"><span>${i ? `${fmt(w.w)} to ${fmt(add(w.w, 6))}` : 'This week'}</span>${on('s') ? `<b>${NAME.s} ${w.s.lv}/${w.s.goal}</b>` : ''}${on('c') ? `<b class="cardio">${NAME.c} ${w.c.lv}/${w.c.goal}</b>` : ''}${hw
           .map(([h, ws]) => {
             const x = ws.find((q) => q.w == w.w);
             return x ? `<b style="--a:${hcol(h)}">${esc(h.name)} ${x.lv}/${x.goal}</b>` : '';
@@ -1364,7 +1389,7 @@ function hist() {
             }<button data-del="1">Delete</button></div>`,
         )
         .join('')
-    : '<p class="lead" style="margin-top:16px">Your workouts and walks show up here.</p>';
+    : `<p class="lead" style="margin-top:16px">${on('s') || on('c') ? 'Your workouts and walks show up here.' : 'See each of your levels week by week above.'}</p>`;
 }
 $('logs').onclick = (e) => {
   const b = e.target.closest('button');
@@ -1386,12 +1411,23 @@ $('logs').onclick = (e) => {
 };
 
 function draw() {
+  useOnly();
   paint();
   home();
   cardio();
   if ($('hd').open) detail();
   if (view == 'history') hist();
-  if (view == 'settings') gearForm();
+  if (view == 'settings') {
+    gearForm();
+    $('us').checked = on('s');
+    $('uc').checked = on('c');
+  }
+}
+/* Strength and cardio can be switched off in Settings, for example to use the app only for reminders */
+function useOnly() {
+  document.querySelectorAll('[data-need]').forEach((x) => {
+    x.hidden = !on(x.dataset.need);
+  });
 }
 const V = ['home', 'workout', 'cardio', 'exercises', 'history', 'settings'];
 function go(v) {
@@ -1400,6 +1436,7 @@ function go(v) {
 }
 function route() {
   view = V.find((x) => '#' + x == location.hash) || 'home';
+  if ((!on('s') && ['workout', 'exercises'].includes(view)) || (!on('c') && view == 'cardio')) view = 'home';
   V.forEach((x) => {
     $('v-' + x).hidden = x != view;
   });
