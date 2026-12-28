@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Bench workout</title>
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#0f0b13" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Workout" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="icons/icon-180.png" />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <div id="gate" hidden>
+      <form id="gform" class="card">
+        <img src="icons/icon-192.png" alt="" width="72" height="72" />
+        <h1 id="gt">Log in</h1>
+        <p class="lead" id="gp"></p>
+        <label>Password<input type="password" id="g1" required maxlength="72" /></label
+        ><label id="g2w"
+          >Password again<input type="password" id="g2" maxlength="72" autocomplete="new-password"
+        /></label>
+        <p id="ge" role="alert"></p>
+        <button class="go" id="gb">Log in</button>
+      </form>
+    </div>
+    <div id="app" hidden>
+      <main>
+        <div id="v-home">
+          <h1>This week</h1>
+          <p class="lead" id="range"></p>
+          <div class="home">
+            <div>
+              <div class="rings" id="rings"></div>
+              <h2 class="sub">Your own levels</h2>
+              <p class="lead" id="todo"></p>
+              <div class="rings" id="habs"></div>
+            </div>
+            <div>
+              <div class="card box">
+                <h3 id="tip"></h3>
+                <p class="lead" id="tip2"></p>
+                <div class="acts">
+                  <button class="go" id="goS"></button><button class="go cardio" id="goC">Log a walk</button>
+                </div>
+              </div>
+              <div class="card box">
+                <h3>Your days</h3>
+                <div class="days" id="dots"></div>
+              </div>
+              <div class="card box" id="carry" hidden>
+                <h3>Carried over</h3>
+                <p class="lead" id="carryT"></p>
+                <button id="fresh">Clear carried levels</button>
+              </div>
+              <div class="card box">
+                <h3>How levels work</h3>
+                <p class="lead">
+                  Finish a strength workout or log a walk to gain a level. The goal is 3 of each, Monday to Sunday, with
+                  one of each counting per day. Any you miss are added to next week’s goal for that type, up to 7.
+                </p>
+                <p class="lead">Your own levels start fresh every Monday, unless you turn on carry over for one.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="v-workout" hidden>
+          <h1>Strength</h1>
+          <div class="pick" id="plans"></div>
+          <div class="pick" id="days"></div>
+          <p class="lead" id="lead"></p>
+          <h2 id="dt" style="margin-top: 22px"></h2>
+          <p class="lead" id="count"></p>
+          <div class="bar"><i id="fill"></i></div>
+          <div class="list" id="list"></div>
+          <div class="end">
+            <p class="msg" id="msg" role="status" hidden></p>
+            <button class="go" id="finish">Finish workout</button>
+            <p id="save" class="save" role="status"></p>
+          </div>
+          <details>
+            <summary>Tips for weight, rest and safety</summary>
+            <ul class="tips">
+              <li>
+                <b>Locks:</b> never lift without a lock or clip on both ends. Without one the plates can slide off.
+              </li>
+              <li>
+                <b>Your plates:</b> the kg numbers count plates only, not the handle. The list only shows loads you can
+                build with four each of 1.25, 1.5 and 2 kg.
+              </li>
+              <li>
+                <b>Choosing a weight:</b> end each set feeling you could do 1 to 3 more good reps. Start very light on
+                anything new.
+              </li>
+              <li>
+                <b>Getting stronger:</b> when every set reaches the top of the rep range, go up one step in the list. At
+                the heaviest load, lower for 3 seconds and do more reps, up to about 25.
+              </li>
+              <li><b>Rest days:</b> muscles grow between workouts, so leave at least one day off after each.</li>
+              <li>
+                <b>Bench:</b> before every set, check that the back support is locked in its notch. Stay under the
+                bench’s weight limit (you plus the weights).
+              </li>
+              <li><b>Bar:</b> bench press with a bar only if you have separate stands or a spotter.</li>
+              <li><b>Pain:</b> muscle burn is fine. Stop if you feel sharp joint pain.</li>
+            </ul>
+          </details>
+        </div>
+        <div id="v-cardio" class="cardio" hidden>
+          <h1>Cardio</h1>
+          <p class="lead" id="cl"></p>
+          <div class="list">
+            <div class="card walk">
+              <h2>Walk now</h2>
+              <output id="wt">0:00</output><button class="go" id="wgo">Start walk</button
+              ><button id="wx" style="margin-top: 10px" hidden>Cancel</button>
+            </div>
+            <div class="card walk">
+              <h2>Already walked?</h2>
+              <div class="pick" id="mins"></div>
+              <label>Minutes <input id="wmin" inputmode="numeric" maxlength="3" value="30" autocomplete="off" /></label
+              ><button class="go" id="wlog">Log 30 min</button>
+            </div>
+          </div>
+          <div class="card box" id="wtoday" hidden>
+            <h3 id="wtx"></h3>
+            <button id="wdel" style="margin-top: 10px">Remove today’s walk</button>
+          </div>
+        </div>
+        <div id="v-exercises" hidden>
+          <h1>Exercises</h1>
+          <div class="jump" id="jump"></div>
+          <div id="lib"></div>
+          <p class="note" style="margin-top: 24px">
+            Photos: free-exercise-db, public domain. The benches in the pictures differ a little from yours.
+          </p>
+        </div>
+        <div id="v-history" hidden>
+          <h1>History</h1>
+          <div class="card box">
+            <h3>Levels by week</h3>
+            <div id="wks"></div>
+          </div>
+          <div id="logs"></div>
+          <div class="card box">
+            <h3>Your data</h3>
+            <p class="lead" id="sync" role="status"></p>
+            <div class="row">
+              <button id="bout">Download backup</button
+              ><label class="btn">Add from backup<input type="file" id="bin" accept="application/json,.json" /></label
+              ><button id="out">Log out</button>
+            </div>
+            <p class="lead" id="bmsg" role="status"></p>
+          </div>
+        </div>
+      </main>
+      <nav id="nav" aria-label="Views">
+        <p>Bench workout</p>
+        <div>
+          <a href="#home"
+            ><svg><use href="icons/icons.svg#i-h" /></svg>Levels</a
+          ><a href="#workout"
+            ><svg><use href="icons/icons.svg#i-s" /></svg>Strength</a
+          ><a href="#cardio" class="cardio"
+            ><svg><use href="icons/icons.svg#i-c" /></svg>Cardio</a
+          ><a href="#exercises"
+            ><svg><use href="icons/icons.svg#i-e" /></svg>Exercises</a
+          ><a href="#history"
+            ><svg><use href="icons/icons.svg#i-l" /></svg>History</a
+          >
+        </div>
+      </nav>
+      <dialog id="dlg" aria-label="How to do it">
+        <div class="how" id="how"></div>
+        <button id="shut">Close</button>
+      </dialog>
+      <dialog id="hd" aria-labelledby="hdn">
+        <h2 id="hdn"></h2>
+        <p class="lead" id="hdl"></p>
+        <div id="hdays"></div>
+        <p class="note">Forgot to tap? Tap a day to change it.</p>
+        <button class="wide" id="hedit">Edit</button><button class="wide" id="hdel">Delete this level</button
+        ><button class="wide go" id="hclose">Done</button>
+      </dialog>
+      <dialog id="hf" aria-labelledby="hft">
+        <form id="hform">
+          <h2 id="hft">New level</h2>
+          <label class="f"
+            >Name<input type="text" id="hname" maxlength="24" autocomplete="off" placeholder="For example Stretching"
+          /></label>
+          <p class="f" id="hgl">Days per week</p>
+          <div class="opts" id="hgoal" role="group" aria-labelledby="hgl"></div>
+          <p class="f">Icon</p>
+          <div class="opts" id="hico"></div>
+          <p class="f">Colour</p>
+          <div class="opts" id="hcol"></div>
+          <label class="chk" id="hcw"
+            ><input type="checkbox" id="hcarry" /><span
+              >Carry missed levels to next week<small
+                >Leave this off for medicine and supplements. Missed doses should never be stacked.</small
+              ></span
+            ></label
+          >
+          <button class="wide go" id="hsave">Save</button
+          ><button class="wide" type="button" id="hcancel">Cancel</button>
+        </form>
+      </dialog>
+      <div id="rest" hidden>
+        <div>
+          <b><small>Rest</small><span id="clock"></span></b><button id="more">+30 s</button
+          ><button id="skip">Skip</button>
+        </div>
+      </div>
+      <div role="status" id="live"></div>
+    </div>
+    <noscript>This app needs JavaScript.</noscript>
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

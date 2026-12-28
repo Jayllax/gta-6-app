@@ -1,0 +1,6 @@
+# Your password and training data live here on the server. Never commit them.
+public/data/*
+!public/data/.htaccess
+
+.idea/
+.DS_Store
