@@ -1,5 +1,5 @@
 /* Lets the app open without internet. The newest files are always used when there is a connection. */
-const CACHE = 'bench-v1';
+const CACHE = 'bench-v2';
 const SHELL = ['./', 'css/style.css', 'js/app.js', 'js/data.js', 'js/store.js', 'icons/icons.svg', 'fonts/figtree.woff2', 'manifest.webmanifest'];
 const PICTURES = [
   'barbell-curl', 'chest-row', 'close-press', 'concentration-curl', 'flat-press', 'fly',

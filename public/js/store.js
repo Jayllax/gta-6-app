@@ -19,12 +19,31 @@ async function call(action, body = {}) {
 }
 
 export const Store = {
+  /* {setup, reset, in, uid, name, admin} */
   status: () => call('status'),
-  setup: (password) => call('setup', { password }),
-  login: (password) => call('login', { password }),
+  setup: (name, password) => call('setup', { name, password }),
+  owner: (password) => call('owner', { password }),
+  login: (name, password) => call('login', { name, password }),
   logout: () => call('logout'),
+
+  /* Invite and password links */
+  code: (code) => call('code', { code }),
+  join: (code, name, password) => call('join', { code, name, password }),
+
   /* Returns {rev, docs}, or {rev, same: true} when nothing changed since rev */
-  load: (rev) => call('load', { rev }),
+  load: (uid, rev) => call('load', { uid, rev }),
   /* changes: {id: record} to save, {id: null} to delete */
-  save: (changes) => call('save', { changes }),
+  save: (uid, changes) => call('save', { uid, changes }),
+
+  /* Your account */
+  name: (name) => call('name', { name }),
+  password: (password, next) => call('password', { password, new: next }),
+  leave: (password) => call('leave', { password }),
+
+  /* Owner only. people, invite, uninvite and remove return {people, invite} */
+  people: () => call('people'),
+  invite: () => call('invite'),
+  uninvite: () => call('uninvite'),
+  remove: (id) => call('remove', { id }),
+  newPassword: (id) => call('newpassword', { id }),
 };

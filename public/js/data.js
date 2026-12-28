@@ -332,25 +332,46 @@ export const REPS = {
     'push-up': 'stop 1–2 before your limit',
   };
 export const mk = (k) => [k, 3, REPS[k] || '10–12', NOTE[k] || ''];
-/* Plates owned: 4 each of 1.25, 1.5 and 2 kg. Two dumbbells get one of each plate per side; one dumbbell or the bar can use two of each, at most three plates per side. */
-export const PL = [2, 1.5, 1.25],
-  ONE = ['one-arm-row', 'goblet-squat', 'overhead-extension', 'close-press', 'concentration-curl', 'barbell-curl'];
-export const loads = (m) => {
-  const o = {};
-  for (let a = 0; a <= m; a++)
-    for (let b = 0; b <= m; b++)
-      for (let c = 0; c <= m; c++) {
-        const n = a + b + c;
-        if (!n || n > 3) continue;
-        const w = (a * 2 + b * 1.5 + c * 1.25) * 2,
-          p = [...Array(a).fill(2), ...Array(b).fill(1.5), ...Array(c).fill(1.25)];
-        if (!o[w] || p.length < o[w].length) o[w] = p;
-      }
-  return Object.entries(o).sort((x, y) => x[0] - y[0]);
+/* The weights everyone starts with. Each person can change theirs under Settings.
+   plates: [kg, how many you own]. max: how many plates fit on each side. */
+export const GEAR = {
+  kind: 'plates',
+  plates: [
+    [2, 4],
+    [1.5, 4],
+    [1.25, 4],
+  ],
+  max: 3,
 };
-export const PAIR = loads(1),
-  SOLO = loads(2);
-export const FIRST = {
+/* Exercises done with one dumbbell or the bar, so half of the plates can go on each side */
+export const ONE = [
+  'one-arm-row',
+  'goblet-squat',
+  'overhead-extension',
+  'close-press',
+  'concentration-curl',
+  'barbell-curl',
+];
+/* First weight to try, in kg: a light one for new people, and the owner's own */
+export const LIGHT = {
+  'flat-press': 3,
+  'incline-press': 3,
+  fly: 2,
+  'lying-extension': 2,
+  'overhead-extension': 3,
+  'close-press': 3,
+  'incline-curl': 2,
+  'hammer-curl': 3,
+  'barbell-curl': 5,
+  'concentration-curl': 2.5,
+  'one-arm-row': 4,
+  'chest-row': 3,
+  'shoulder-press': 2.5,
+  'lateral-raise': 1.5,
+  'goblet-squat': 4,
+  'split-squat': 2,
+};
+export const OWNER_FIRST = {
   'flat-press': 9.5,
   'incline-press': 7,
   fly: 4,

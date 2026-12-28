@@ -1,4 +1,23 @@
-import { G, P, D, BIG, NOKG, SLOTS, mk, ONE, PAIR, SOLO, FIRST, COL, COLG, ICOG, ICO, INAME, QI, QC } from './data.js';
+import {
+  G,
+  P,
+  D,
+  BIG,
+  NOKG,
+  SLOTS,
+  mk,
+  ONE,
+  GEAR,
+  LIGHT,
+  OWNER_FIRST,
+  COL,
+  COLG,
+  ICOG,
+  ICO,
+  INAME,
+  QI,
+  QC,
+} from './data.js';
 import { Store } from './store.js';
 
 const $ = (i) => document.getElementById(i),
@@ -16,22 +35,33 @@ const pad = (n) => String(n).padStart(2, '0'),
 const fmt = (s, o) => dt(s).toLocaleDateString('en-GB', o || { day: 'numeric', month: 'short' }),
   now = () => iso(new Date());
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const LS = {
-  get(k) {
-    try {
-      return JSON.parse(localStorage.getItem(k));
-    } catch {
-      return null;
-    }
+/* localStorage. RAW keys belong to the device; LS keys belong to the person who is logged in, so two people can share a device. */
+const RAW = {
+    get(k) {
+      try {
+        return JSON.parse(localStorage.getItem(k));
+      } catch {
+        return null;
+      }
+    },
+    set(k, v) {
+      try {
+        localStorage.setItem(k, JSON.stringify(v));
+      } catch {}
+    },
+    del(k) {
+      try {
+        localStorage.removeItem(k);
+      } catch {}
+    },
   },
-  set(k, v) {
-    try {
-      localStorage.setItem(k, JSON.stringify(v));
-    } catch {}
-  },
-};
+  MINE = ['bw-s', 'bw-d', 'bw-r', 'bw-w'];
+let uid = RAW.get('bw-uid') || '',
+  me = RAW.get('bw-me') || { name: '', admin: false };
+const mine = (k, u = uid) => (u ? k + ':' + u : k),
+  LS = { get: (k) => RAW.get(mine(k)), set: (k, v) => RAW.set(mine(k), v) };
 
-/* Records, one document each. Strength: date-day. Walk: date-walk {type:'walk',date,min}. Own level: habit-id {type:'habit',id,name,goal,icon,color,carry,created}, ticked per day in date-h-id {type:'check',h,date,time}. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared.
+/* Records, one document each. Strength: date-day. Walk: date-walk {type:'walk',date,min}. Own level: habit-id {type:'habit',id,name,goal,icon,color,carry,created}, ticked per day in date-h-id {type:'check',h,date,time}. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
    S holds them all, with a copy in localStorage; dirty = ids not yet saved on the server. */
 let S = LS.get('bw-s') || {},
   dirty = new Set(LS.get('bw-d') || []),
@@ -57,6 +87,17 @@ const okS = (s) =>
   (s.day != 'r' || okX(s.ex));
 const okW = (s) => s?.type == 'walk' && isD(s.date) && s.min > 0,
   okC = (s) => s?.type == 'settings',
+  okN = (n, max) => typeof n == 'number' && n > 0 && n <= max,
+  okG = (s) =>
+    s?.type == 'gear' &&
+    (s.kind == 'fixed'
+      ? Array.isArray(s.fixed) && s.fixed.length > 0 && s.fixed.length <= 40 && s.fixed.every((w) => okN(w, 200))
+      : s.kind == 'plates' &&
+        okN(s.max, 6) &&
+        Array.isArray(s.plates) &&
+        s.plates.length > 0 &&
+        s.plates.length <= 8 &&
+        s.plates.every((p) => Array.isArray(p) && okN(p[0], 50) && okN(p[1], 40))),
   okH = (s) =>
     s?.type == 'habit' &&
     /^[a-z0-9]+$/.test(s.id) &&
@@ -65,7 +106,7 @@ const okW = (s) => s?.type == 'walk' && isD(s.date) && s.min > 0,
     s.goal <= 7 &&
     isD(s.created),
   okT = (s) => s?.type == 'check' && typeof s.h == 'string' && isD(s.date),
-  ok = (s) => okS(s) || okW(s) || okC(s) || okH(s) || okT(s);
+  ok = (s) => okS(s) || okW(s) || okC(s) || okH(s) || okT(s) || okG(s);
 const exs = (s) => (s.day == 'r' ? s.ex : D[s.day].ex);
 const sid = () => today + '-' + day,
   cur = () => S[sid()];
@@ -98,7 +139,7 @@ async function flush() {
         changes[id] = S[id] || null;
         at[id] = S[id]?.at;
       });
-      await Store.save(changes);
+      await Store.save(uid, changes);
       ids.forEach((id) => {
         if (S[id]?.at === at[id]) dirty.delete(id);
       });
@@ -114,6 +155,11 @@ function trouble(e) {
   if (e.status == 401) {
     online = false;
     gate('login');
+    return;
+  }
+  if (e.status == 409) {
+    RAW.del('bw-uid');
+    location.reload();
     return;
   }
   status(
@@ -170,7 +216,7 @@ async function sync() {
   if (!online || busy) return;
   busy = true;
   try {
-    const r = await Store.load(loaded ? rev : null);
+    const r = await Store.load(uid, loaded ? rev : null);
     if (r.docs) take(r.docs);
     rev = r.rev;
     status('Saved and synced.');
@@ -180,29 +226,105 @@ async function sync() {
   busy = false;
   flush();
 }
-/* Asks the server who we are. Without a server (or PHP) the app still works, on this device only. */
+/* The code in an invite or password link: https://.../#join-code */
+const linkCode = () => location.hash.match(/^#join-([a-z0-9]{10,40})$/)?.[1];
+const DEMO_TEXT = 'You are trying it out. Everything is saved on this device only.';
+/* Switches this device to the person the server says is logged in. Returns false when the page has to reload. */
+function adopt(s) {
+  const old = uid;
+  me = { name: s.name, admin: s.admin };
+  RAW.set('bw-me', me);
+  if (old === s.uid) return true;
+  if (!old && s.admin && RAW.get('bw-s')) {
+    // From the first version, which had one person
+    MINE.forEach((k) => {
+      if (RAW.get(k) !== null) RAW.set(mine(k, s.uid), RAW.get(k));
+      RAW.del(k);
+    });
+    RAW.del('bw-in');
+  }
+  RAW.set('bw-uid', s.uid);
+  if (opened && old) {
+    location.reload();
+    return false;
+  }
+  uid = s.uid;
+  if (!opened) {
+    S = LS.get('bw-s') || {};
+    dirty = new Set(LS.get('bw-d') || []);
+    ws = LS.get('bw-w') || 0;
+  }
+  return true;
+}
+/* Asks the server who we are, and shows the app or the right form. */
 async function connect() {
+  const code = linkCode();
+  if (uid == 'demo' && !code) {
+    open();
+    return status(DEMO_TEXT);
+  }
   try {
     const s = await Store.status();
-    if (!s.setup || !s.in) {
-      LS.set('bw-in', 0);
-      return gate(s.setup ? 'login' : 'setup');
+    if (s.reset) return gate('owner');
+    if (!s.setup) return gate('setup');
+    if (!s.in) return code ? openLink(code) : gate('login');
+    if (code) {
+      history.replaceState(null, '', location.pathname);
+      say(`You are already logged in as ${s.name}. Log out first to use the link.`);
     }
-    LS.set('bw-in', 1);
+    if (!adopt(s)) return;
+    if (!s.name) return gate('name');
     online = true;
     open();
+    if (view == 'settings') settings();
     await sync();
   } catch (e) {
-    open();
-    status(
-      LS.get('bw-in')
-        ? 'No connection. Saved on this device and synced later.'
-        : 'No server found, so everything is saved on this device only.',
-    );
+    if (uid || opened) {
+      open();
+      status(uid == 'demo' ? DEMO_TEXT : 'No connection. Saved on this device and synced later.');
+    } else gate('offline');
+  }
+}
+async function openLink(code) {
+  try {
+    const c = await Store.code(code);
+    gate(c.kind == 'password' ? 'newpassword' : 'join', c.name);
+  } catch (e) {
+    history.replaceState(null, '', location.pathname);
+    gate('login');
+    $('ge').textContent = e.message;
   }
 }
 
-/* Login screen */
+/* Forms before the app: kind -> [title, text, button, asks for username, asks for a new password] */
+const NEWPW = 'Use at least 10 characters, and a password you do not use anywhere else.';
+const GATE = {
+  login: ['Log in', 'Welcome back.', 'Log in', true, false],
+  setup: [
+    'Create the owner account',
+    'You are the first one here, so this account runs the site. ' + NEWPW,
+    'Create account',
+    true,
+    true,
+  ],
+  join: ['Create your account', 'Other people in the app cannot see what you log. ' + NEWPW, 'Create account', true, true],
+  newpassword: ['Choose a new password', NEWPW, 'Save password', false, true],
+  owner: ['New owner password', NEWPW, 'Save password', false, true],
+  name: [
+    'Choose a username',
+    'The app now has accounts. Pick the name you want to log in with. Your password and progress stay the same.',
+    'Save',
+    true,
+    null,
+  ],
+  offline: [
+    'No connection',
+    'The app could not reach the server. Check your internet and try again.',
+    'Try again',
+    false,
+    null,
+  ],
+};
 let opened = false;
 function open() {
   $('gate').hidden = true;
@@ -212,38 +334,280 @@ function open() {
     start();
   }
 }
-function gate(kind) {
+function gate(kind, name) {
+  const [title, text, button, asksName, asksNew] = GATE[kind];
   $('app').hidden = true;
   $('gate').hidden = false;
   $('gate').dataset.kind = kind;
-  const n = kind == 'setup';
-  $('gt').textContent = n ? 'Choose a password' : 'Log in';
-  $('gp').textContent = n
-    ? 'Only someone with this password can see your training. Use at least 10 characters.'
-    : 'Welcome back.';
-  $('g2w').hidden = !n;
-  $('g2').required = n;
-  $('g1').autocomplete = n ? 'new-password' : 'current-password';
-  $('gb').textContent = n ? 'Save and start' : 'Log in';
+  $('gt').textContent = title;
+  $('gp').textContent = (name ? `For ${name}. ` : '') + text;
+  $('gb').textContent = button;
+  $('ge').textContent = '';
+  $('gnw').hidden = !asksName;
+  $('gn').required = asksName;
+  $('g1w').hidden = asksNew === null;
+  $('g1').required = asksNew !== null;
+  $('g1').autocomplete = asksNew ? 'new-password' : 'current-password';
+  $('g2w').hidden = !asksNew;
+  $('g2').required = !!asksNew;
+  $('gmore').hidden = !['login', 'join', 'offline'].includes(kind);
+  $('gnew').hidden = kind != 'login';
 }
 $('gform').onsubmit = async (e) => {
   e.preventDefault();
-  const n = $('gate').dataset.kind == 'setup',
-    p = $('g1').value;
+  const kind = $('gate').dataset.kind,
+    name = $('gn').value.trim(),
+    pw = $('g1').value;
   $('ge').textContent = '';
-  if (n && p != $('g2').value) {
+  if (GATE[kind][4] && pw != $('g2').value) {
     $('ge').textContent = 'The two passwords are not the same.';
     return;
   }
   $('gb').disabled = true;
   try {
-    await (n ? Store.setup(p) : Store.login(p));
-    $('gform').reset();
-    await connect();
+    if (kind == 'setup') await Store.setup(name, pw);
+    if (kind == 'login') await Store.login(name, pw);
+    if (kind == 'owner') await Store.owner(pw);
+    if (kind == 'name') await Store.name(name);
+    if (kind == 'join' || kind == 'newpassword') {
+      const done = await Store.join(linkCode(), name, pw),
+        tried = RAW.get('bw-s:demo');
+      if (done.new && tried) {
+        // Bring along what was logged while trying it out
+        const id = (await Store.status()).uid;
+        RAW.set('bw-s:' + id, tried);
+        RAW.set('bw-d:' + id, Object.keys(tried));
+        MINE.forEach((k) => RAW.del(k + ':demo'));
+      }
+    }
+    if (kind != 'offline') RAW.del('bw-uid');
+    history.replaceState(null, '', location.pathname);
+    location.reload();
   } catch (x) {
     $('ge').textContent = x.message;
+    $('gb').disabled = false;
   }
-  $('gb').disabled = false;
+};
+$('gtry').onclick = () => {
+  RAW.set('bw-uid', 'demo');
+  history.replaceState(null, '', location.pathname);
+  location.reload();
+};
+/* A short message at the top. Text only. */
+function say(text) {
+  clearTimeout(levelUp.t);
+  $('live').innerHTML = `<div id="up"><span>${esc(text)}</span></div>`;
+  levelUp.t = setTimeout(() => {
+    $('live').innerHTML = '';
+  }, 5000);
+}
+
+/* Settings: account */
+const forget = () => {
+  MINE.forEach((k) => RAW.del(mine(k)));
+  ['bw-uid', 'bw-me', 'bw-in'].forEach(RAW.del);
+  location.hash = '';
+  location.reload();
+};
+function settings() {
+  const demo = uid == 'demo' || !online;
+  $('sname').textContent = uid == 'demo' ? 'Trying it out' : me.name;
+  $('stext').textContent =
+    uid == 'demo'
+      ? 'Nothing you log leaves this device. If you get an invite link and create an account, it comes along.'
+      : 'You are logged in' + (me.admin ? ' and run this site.' : '.');
+  $('slogin').hidden = uid != 'demo';
+  $('sacc').hidden = $('out').hidden = uid == 'demo';
+  $('sleave').hidden = me.admin;
+  $('speople').hidden = demo || !me.admin;
+  gearForm();
+  if (!demo && me.admin) people(Store.people);
+}
+$('slogin').onclick = () => {
+  RAW.del('bw-uid');
+  uid = '';
+  gate('login');
+};
+$('pform').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    await Store.password($('p1').value, $('p2').value);
+    $('pform').reset();
+    $('pmsg').textContent = 'Password changed. Your other devices have been logged out.';
+  } catch (x) {
+    $('pmsg').textContent = x.message;
+  }
+};
+$('lform').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    await Store.leave($('l1').value);
+    forget();
+  } catch (x) {
+    $('lmsg').textContent = x.message;
+  }
+};
+
+/* Settings: people (owner only) */
+const link = (code) => location.origin + location.pathname + '#join-' + code;
+async function people(ask) {
+  try {
+    const r = await ask();
+    $('plist').innerHTML = r.people
+      .map(
+        (p) =>
+          `<li data-id="${esc(p.id)}"><b>${esc(p.name)}</b><small>${p.owner ? 'Owner' : 'Joined ' + esc(p.joined)}</small>${p.owner ? '' : '<button data-do="pw">New password link</button><button data-do="rm">Remove</button>'}</li>`,
+      )
+      .join('');
+    $('iw').hidden = !r.invite;
+    $('inew').textContent = r.invite ? 'Make a new link' : 'Make an invite link';
+    if (r.invite) {
+      $('ilink').value = link(r.invite.code);
+      $('itext').textContent =
+        `Works for ${r.invite.uses} more ${r.invite.uses == 1 ? 'person' : 'people'} and ${r.invite.days} more ${r.invite.days == 1 ? 'day' : 'days'}. Anyone with the link can join, so only send it to people you know.`;
+    }
+  } catch (e) {
+    $('imsg').textContent = e.message;
+  }
+}
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    $('imsg').textContent = 'Link copied.';
+  } catch {
+    $('imsg').textContent = 'Select the link and copy it.';
+  }
+}
+$('inew').onclick = () => people(Store.invite);
+$('ioff').onclick = () => people(Store.uninvite);
+$('icopy').onclick = () => copy($('ilink').value);
+$('plist').onclick = async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const id = b.closest('li').dataset.id;
+  if (b.dataset.do == 'rm') {
+    if (!b.dataset.y) {
+      b.dataset.y = 1;
+      b.textContent = 'Tap again to delete the account and all its data';
+      return;
+    }
+    return people(() => Store.remove(id));
+  }
+  try {
+    const r = await Store.newPassword(id);
+    const i = document.createElement('input');
+    i.readOnly = true;
+    i.value = link(r.code);
+    i.setAttribute('aria-label', 'New password link');
+    b.replaceWith(i);
+    i.select();
+    copy(i.value);
+    $('imsg').textContent += ' It works once, for 2 days. Send it only to that person.';
+  } catch (x) {
+    $('imsg').textContent = x.message;
+  }
+};
+
+/* Settings: weights */
+const gear = () => (okG(S.gear) ? S.gear : GEAR);
+const r2 = (n) => Math.round(n * 100) / 100;
+/* All loads from [kg, most per side], lightest first, each with the fewest plates: [[total, plates per side]] */
+function loads(types, max) {
+  const o = {},
+    go = (i, w, p) => {
+      if (p.length && (!o[r2(w * 2)] || p.length < o[r2(w * 2)].length)) o[r2(w * 2)] = p;
+      if (i == types.length) return;
+      for (let n = 0; n <= Math.min(types[i][1], max - p.length); n++)
+        if (n || i + 1 < types.length) go(i + 1, w + types[i][0] * n, [...p, ...Array(n).fill(types[i][0])]);
+    };
+  go(0, 0, []);
+  return Object.entries(o)
+    .map(([w, p]) => [+w, p])
+    .sort((x, y) => x[0] - y[0]);
+}
+function choices(k) {
+  const g = gear();
+  if (g.kind == 'fixed') return [...new Set(g.fixed)].sort((x, y) => x - y).map((w) => [w, null]);
+  const t = [...g.plates].sort((x, y) => y[0] - x[0]).map(([w, n]) => [w, Math.floor(n / (ONE.includes(k) ? 2 : 4))]);
+  return loads(t, g.max);
+}
+function hint(k) {
+  const c = choices(k).map((x) => x[0]);
+  if (!c.length) return '';
+  const goal = (me.admin ? OWNER_FIRST : LIGHT)[k];
+  return `Try first: ${c.filter((w) => w <= goal).pop() ?? c[0]} kg`;
+}
+const num = (v) => {
+  const n = parseFloat(String(v).replace(',', '.'));
+  return n > 0 ? r2(n) : 0;
+};
+const plateRow = ([w, n]) =>
+  `<div class="plate"><input inputmode="decimal" maxlength="5" aria-label="Plate weight in kg" value="${+w || ''}"> kg × <input inputmode="numeric" maxlength="2" aria-label="How many" value="${+n || ''}"><button type="button" aria-label="Remove this plate">×</button></div>`;
+function gearForm() {
+  if ($('wform').contains(document.activeElement) || $('wform').dataset.dirty) return;
+  const g = gear(),
+    fixed = g.kind == 'fixed';
+  $('wform').kind.value = g.kind;
+  $('wplates').innerHTML = (fixed ? GEAR : g).plates.map(plateRow).join('');
+  $('wmax').value = (fixed ? GEAR : g).max;
+  $('wfixed').value = fixed ? g.fixed.join('  ') : '';
+  gearKind();
+}
+const gearKind = () => {
+  const f = $('wform').kind.value == 'fixed';
+  $('wp').hidden = f;
+  $('wf').hidden = !f;
+};
+$('wform').oninput = () => {
+  $('wform').dataset.dirty = 1;
+  $('wmsg').textContent = '';
+  gearKind();
+};
+$('wadd').onclick = () => {
+  $('wform').dataset.dirty = 1;
+  if ($('wplates').children.length < 8) $('wplates').insertAdjacentHTML('beforeend', plateRow([0, 4]));
+};
+$('wplates').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  $('wform').dataset.dirty = 1;
+  b.parentNode.remove();
+};
+$('wform').onsubmit = (e) => {
+  e.preventDefault();
+  const fixed = $('wform').kind.value == 'fixed',
+    g = fixed
+      ? {
+          type: 'gear',
+          kind: 'fixed',
+          fixed: $('wfixed')
+            .value.trim()
+            .split(/[\s;]+|,\s+/)
+            .map(num)
+            .filter(Boolean),
+        }
+      : {
+          type: 'gear',
+          kind: 'plates',
+          max: +$('wmax').value,
+          plates: [...$('wplates').children]
+            .map((r) => [...r.querySelectorAll('input')].map((i) => num(i.value)))
+            .map(([w, n]) => [w, Math.floor(n)])
+            .filter(([w, n]) => w && n),
+        };
+  if (!okG(g)) {
+    $('wmsg').textContent = fixed
+      ? 'Write at least one weight, for example 2 3 5.'
+      : 'Add at least one plate with a weight and a number.';
+    return;
+  }
+  delete $('wform').dataset.dirty;
+  document.activeElement.blur();
+  put('gear', g);
+  const n = choices('flat-press').length;
+  $('wmsg').textContent = n
+    ? `Saved. You can make ${n} different weights with two dumbbells.`
+    : 'Saved. You need at least four of the same plate to load two dumbbells.';
 };
 
 /* Backup and log out */
@@ -294,12 +658,7 @@ $('out').onclick = async () => {
       return;
     }
   }
-  ['bw-s', 'bw-d', 'bw-in', 'bw-r', 'bw-w'].forEach((k) => {
-    try {
-      localStorage.removeItem(k);
-    } catch {}
-  });
-  location.reload();
+  forget();
 };
 
 /* Levels: goal 3 a week each, plus whatever was missed the week before. One per day counts, so a goal never passes 7. */
@@ -377,6 +736,7 @@ const ring = (l, name, ic, col) => {
   return `<div class="ring" style="--a:${col}"><svg viewBox="0 0 100 100" role="img" aria-label="${name} level ${l.lv} of ${l.goal}">${Array.from({ length: l.goal }, (_, i) => `<circle cx="50" cy="50" r="44" pathLength="100" class="${i < l.lv ? 'f' : ''}" stroke-dasharray="${g - 2.5} ${100 - g + 2.5}" stroke-dashoffset="${-(i * g + 1.25)}"/>`).join('')}</svg><div><svg viewBox="0 0 24 24" aria-hidden="true"><use href="icons/icons.svg#i-${ic}"/></svg><b>${l.lv}/${l.goal}</b></div></div>`;
 };
 function home() {
+  $('welcome').hidden = !!(S.gear || past().length || walks().length || habits().length);
   const L = level(),
     d = now(),
     left = 7 - ((dt(d).getDay() + 6) % 7),
@@ -625,6 +985,8 @@ $('hform').onsubmit = (e) => {
   });
   $('hf').close();
 };
+$('wgear').onclick = () => go('settings');
+$('gear').onclick = () => go('settings');
 $('goS').onclick = () => go('workout');
 $('goC').onclick = () => go('cardio');
 $('fresh').onclick = () => {
@@ -669,6 +1031,7 @@ function draft() {
   else if (l?.date == today && okX(l.ex) && l.ex.length == SLOTS.length) D.r.ex = l.ex;
   else shuffle();
 }
+const bkey = () => JSON.stringify([day, D[day].ex, gear()]);
 function build() {
   if (day == 'r') draft();
   $('plans').innerHTML = Object.entries(P)
@@ -688,17 +1051,25 @@ function build() {
           .join('');
   $('lead').textContent = P[plan].lead;
   $('dt').textContent = D[day].title;
-  build.k = JSON.stringify([day, D[day].ex]);
+  build.k = bkey();
   $('list').innerHTML = D[day].ex
     .map(
       ([k, n, r, x], j) =>
-        `<div class="ex card" data-k="${k}"><button class="pic" data-how="${k}" aria-label="How to do ${E[k][1]}"><img src="img/${k}-2.jpg" alt=""><span>How to</span></button><div><h3>${E[k][1]}</h3><p class="goal">${+n} sets × ${esc(r)}${x ? ', ' + esc(x) : ' reps'}</p><div class="sets">${Array.from({ length: n }, (_, i) => `<button data-i="${i}" aria-label="Set ${i + 1}">${i + 1}</button>`).join('')}</div>${NOKG.includes(k) ? '' : `<label class="kg">${k == 'barbell-curl' ? 'Plates on the bar' : ONE.includes(k) ? 'Plates on one dumbbell' : 'Plates on each dumbbell'} <select id="kg-${k}"><option value="">Choose weight</option>${(ONE.includes(k) ? SOLO : PAIR).map(([w, p]) => `<option value="${w}">${w} kg: ${p.join(' + ')} per side</option>`).join('')}</select><span></span></label>`}${day == 'r' ? `<button class="swap" data-j="${j}">Swap this one</button>` : ''}</div></div>`,
+        `<div class="ex card" data-k="${k}"><button class="pic" data-how="${k}" aria-label="How to do ${E[k][1]}"><img src="img/${k}-2.jpg" alt=""><span>How to</span></button><div><h3>${E[k][1]}</h3><p class="goal">${+n} sets × ${esc(r)}${x ? ', ' + esc(x) : ' reps'}</p><div class="sets">${Array.from({ length: n }, (_, i) => `<button data-i="${i}" aria-label="Set ${i + 1}">${i + 1}</button>`).join('')}</div>${
+          NOKG.includes(k)
+            ? ''
+            : `<label class="kg">${(gear().kind == 'fixed' ? 'Weight ' : 'Plates ') + (k == 'barbell-curl' ? 'on the bar' : gear().kind == 'fixed' ? 'per dumbbell' : ONE.includes(k) ? 'on one dumbbell' : 'on each dumbbell')} <select id="kg-${k}"><option value="">Choose weight</option>${choices(
+                k,
+              )
+                .map(([w, p]) => `<option value="${w}">${w} kg${p ? `: ${p.join(' + ')} per side` : ''}</option>`)
+                .join('')}</select><span></span></label>`
+        }${day == 'r' ? `<button class="swap" data-j="${j}">Swap this one</button>` : ''}</div></div>`,
     )
     .join('');
   paint();
 }
 function paint() {
-  if (build.k != JSON.stringify([day, D[day].ex])) return build();
+  if (build.k != bkey()) return build();
   const s = cur() || { day, ex: D[day].ex, sets: {}, kg: {} },
     n = ticks(s),
     t = total(D[day].ex);
@@ -730,7 +1101,7 @@ function paint() {
         if (v && ![...i.options].some((o) => o.value == v)) i.add(new Option(v + ' kg', v));
         i.value = v;
       }
-      x.querySelector('.kg span').textContent = l ? `Last time: ${l} kg` : `Try first: ${FIRST[k]} kg`;
+      x.querySelector('.kg span').textContent = l ? `Last time: ${l} kg` : hint(k);
     }
   });
   $('finish').textContent = s.done ? 'Continue this workout' : 'Finish and level up';
@@ -1020,8 +1391,9 @@ function draw() {
   cardio();
   if ($('hd').open) detail();
   if (view == 'history') hist();
+  if (view == 'settings') gearForm();
 }
-const V = ['home', 'workout', 'cardio', 'exercises', 'history'];
+const V = ['home', 'workout', 'cardio', 'exercises', 'history', 'settings'];
 function go(v) {
   if (location.hash == '#' + v) route();
   else location.hash = v;
@@ -1037,9 +1409,10 @@ function route() {
       a.hash == '#' + view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'),
     );
   draw();
+  if (view == 'settings') settings();
   scrollTo(0, 0);
 }
-addEventListener('hashchange', route);
+addEventListener('hashchange', () => (linkCode() ? location.reload() : opened && route()));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   const t = now();
@@ -1073,6 +1446,6 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 if (location.protocol == 'http:' && !['localhost', '127.0.0.1'].includes(location.hostname))
   location.replace(location.href.replace('http:', 'https:'));
 else {
-  if (LS.get('bw-in')) open();
+  if (!linkCode() && (uid || RAW.get('bw-in'))) open();
   connect();
 }

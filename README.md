@@ -1,8 +1,8 @@
 # Bench workout
 
-A private workout app for phone and computer: weekly strength and cardio levels, your own levels, workout plans, set ticking, rest timer, walk timer and history.
+A workout app for phone and computer, for you and the people you invite: weekly strength and cardio levels, your own levels, workout plans, set ticking, rest timer, walk timer and history.
 
-Plain HTML, CSS and JavaScript, with a small PHP file that handles login and saving. No build step, no database and nothing to install. Needs PHP 8.1 or newer.
+Plain HTML, CSS and JavaScript, with a small PHP file that handles accounts and saving. No build step, no database and nothing to install. Needs PHP 8.1 or newer.
 
 ## Files
 
@@ -14,19 +14,21 @@ Plain HTML, CSS and JavaScript, with a small PHP file that handles login and sav
 | `public/js/data.js` | Exercises, plans, plates, icons and colours. Edit this to change the content. |
 | `public/js/app.js` | How the app works |
 | `public/js/store.js` | Talks to the server |
-| `public/api/index.php` | Login and saving |
-| `public/data/` | Your password (hashed) and training data. Created on the server and never committed. |
+| `public/api/index.php` | Accounts, invites and saving. Limits are at the top. |
+| `public/privacy.html` | What is saved and who can see it. Read it, and change it if you change the app. |
+| `public/data/` | Accounts (hashed passwords) and training data. Created on the server and never committed. |
 | `public/sw.js` | Lets the app open without internet |
 
 ## Put it on Simply.com with PhpStorm
 
 1. In PhpStorm, choose **File > New > Project from Version Control** and pick this repository.
 2. Open **Settings > Build, Execution, Deployment > Deployment**, press **+** and choose **SFTP** or **FTP**. Use the details from Simply's control panel. If you use FTP, choose the encrypted option (FTPS).
-3. On the **Mappings** tab, set the local path to the `public` folder in the project and the deployment path to `/public_html/workout`. The app then lives at `https://yourdomain/workout/`.
-4. On the **Excluded Paths** tab, add the deployment path `/public_html/workout/data`, so an upload or sync can never delete your training data.
-5. Right-click the `public` folder and choose **Deployment > Upload to**. Check that the hidden `.htaccess` file came along.
-6. Create a `data` folder inside `workout` on the server if it is not there, and upload `public/data/.htaccess` into it once.
-7. **Open the site straight away and choose your password.** The first person to open it chooses the password.
+3. On the **Mappings** tab, set the local path to the `public` folder **inside** the project. For a subdomain, the deployment path is the subdomain's folder, which Simply puts next to `public_html`, for example `/my-app`. For a folder on the main domain it is `/public_html/my-app`.
+4. Right-click the `public` folder and choose **Deployment > Upload to**. Check that the hidden `.htaccess` files came along, both in the app's folder and in `data`.
+5. **Open the site straight away and create your account.** The first account becomes the owner.
+6. On the **Excluded Paths** tab, add the server path of the `data` folder, for example `/my-app/data`, so an upload or sync can never touch the saved training data.
+
+To update later: **Git > Pull**, then upload the `public` folder again.
 
 The domain must have HTTPS turned on. Login only works over HTTPS.
 
@@ -42,6 +44,9 @@ Then open http://localhost:8000. Without PHP the app also works, but saves only 
 
 ## Good to know
 
-- **Forgot the password:** delete `data/auth.php` on the server and open the site again. Your training data stays.
-- **Backup:** History > Your data > Download backup.
+- **Inviting people:** Settings > People > Make an invite link. A link works for 20 people and 14 days, and you can turn it off. Without a link, nobody can create an account, but anyone can try the app with everything saved on their own device.
+- **Someone forgot their password:** Settings > People > New password link. It works once, for 2 days.
+- **You forgot the owner password:** put an empty file named `reset-owner.txt` in the `data` folder on the server and open the site right away to choose a new one.
+- **Backup:** Settings > Your data > Download backup. To back up everyone, download the `data` folder from the server and keep it private.
+- **Privacy:** other people's training data is on your server. Do not open or share those files.
 - **Photos:** [free-exercise-db](https://github.com/yuhonas/free-exercise-db), public domain. **Font:** Figtree, SIL Open Font License (`public/fonts/OFL.txt`).
