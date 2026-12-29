@@ -92,7 +92,7 @@ function messageFor(object $reminder, object $docs, DateTimeImmutable $day): ?ar
     $title = ['s' => 'Time to train', 'c' => 'Time for some cardio'][$reminder->for] ?? $p->name;
     $what  = ['s' => 'workouts ', 'c' => 'cardio days '][$reminder->for] ?? '';
     $text  = $p->goal === 7 && !$what ? 'Tap to mark it as done today.' : "$p->count of $p->goal {$what}done this week.";
-    return ['title' => $title, 'body' => $text, 'tag' => $reminder->for];
+    return ['title' => $title, 'body' => $text, 'tag' => "$reminder->for-" . ($reminder->time ?? '')];
 }
 
 /** One message about every completion window that is closing, for daily or weekly goals, or null. */

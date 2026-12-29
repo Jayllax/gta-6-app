@@ -364,16 +364,21 @@ button.go {
 #hdr {
   margin-top: 16px;
 }
-.rem > div:first-child {
+.rtime {
+  margin: 6px 0 14px;
+}
+.rtime > div:first-child {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   min-height: 44px;
 }
+.radd {
+  width: 100%;
+}
 .rem .chk {
   margin: 0;
-  flex: 1;
   align-items: center;
   min-height: 44px;
   overflow-wrap: anywhere;

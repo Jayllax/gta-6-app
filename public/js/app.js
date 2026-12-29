@@ -50,7 +50,7 @@ let uid = RAW.get('bw-uid') || '',
 const mine = (k, u = uid) => (u ? k + ':' + u : k),
   LS = { get: (k) => RAW.get(mine(k)), set: (k, v) => RAW.set(mine(k), v) };
 
-/* Records, one document each. Strength: date-day. Cardio: one per activity and day. Walk: date-walk {type:'walk',date,min,km}. Others: date-c-activity {type:'cardio',act,name,date,min,km}. Own goal: habit-id {type:'habit',id,name,goal,goals:[[week,goal]],icon,color,carry,created}, ticked per day in date-h-id {type:'check',h,date,time}. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. Workouts since plans came along also keep {name, lv, ex}, so changing a plan never changes history. Own plan: plan-own-id {type:'plan',id,name,lv,ex}. Saved (bookmarked) plan: fav-planid {type:'fav',plan}. settings can also hold {off, goals:{s:[[week,goal]],c:[...]}, since:{s:week}, away:{s:[[week,week]]} = weeks it was switched off, nudge:false = no reminder when a window is closing, frozen:[week] = weeks no level can fall, have:'dbh'}. Reminder: rem-key {type:'remind',for,time:'08:30',days:'1234567',off}, where key and for are s, c or h-id. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
+/* Records, one document each. Strength: date-day. Cardio: one per activity and day. Walk: date-walk {type:'walk',date,min,km}. Others: date-c-activity {type:'cardio',act,name,date,min,km}. Own goal: habit-id {type:'habit',id,name,goal,goals:[[week,goal]],icon,color,carry,created}, ticked per day in date-h-id {type:'check',h,date,time}. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. Workouts since plans came along also keep {name, lv, ex}, so changing a plan never changes history. Own plan: plan-own-id {type:'plan',id,name,lv,ex}. Saved (bookmarked) plan: fav-planid {type:'fav',plan}. settings can also hold {off, goals:{s:[[week,goal]],c:[...]}, since:{s:week}, away:{s:[[week,week]]} = weeks it was switched off, nudge:false = no reminder when a window is closing, frozen:[week] = weeks no level can fall, have:'dbh'}. Reminder: rem-key {type:'remind',for,time:'08:30',days:'1234567',off}, where for is s, c or h-id. key is the same for the first one and for-something for more. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
    S holds them all, with a copy in localStorage; dirty = ids not yet saved on the server. */
 let S = LS.get('bw-s') || {},
   dirty = new Set(LS.get('bw-d') || []),
@@ -684,57 +684,87 @@ const remItems = () => [
   ...habits().map((h) => ['h-' + h.id, h.name]),
 ];
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-/* A line per goal: on or off, the time and the days. Built once, so the time picker stays open while you use it. */
+const MAXR = 6;
+/* The reminders of a goal, as [record id, record], in the order they were made */
+const remsOf = (id) =>
+  Object.entries(S)
+    .filter(([k, m]) => k.startsWith('rem-') && okR(m) && m.for == id)
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+const remOn = (id) => remsOf(id).some(([, m]) => !m.off);
+/* A goal: on or off, then its reminders with time and days. Only built again when one is added or removed, so the time picker stays open while you use it. */
 function remRows(el, items) {
-  const k = JSON.stringify(items);
+  const k = JSON.stringify(items.map(([id, name]) => [id, name, remOn(id) && remsOf(id).map(([k]) => k)]));
   if (el.dataset.k !== k) {
     el.dataset.k = k;
     el.innerHTML = items
-      .map(
-        ([id, name]) =>
-          `<div class="rem" data-r="${id}"><div><label class="chk"><input type="checkbox"><span>${esc(name)}</span></label><input type="time" aria-label="Time, ${esc(name)}"></div><div class="rdays" role="group" aria-label="Days, ${esc(name)}">${DAYS.map((d, i) => `<button type="button" data-n="${i + 1}" aria-label="${d}">${d[0]}</button>`).join('')}</div></div>`,
-      )
+      .map(([id, name]) => {
+        const all = remOn(id) ? remsOf(id) : [];
+        return `<div class="rem" data-r="${id}"><label class="chk"><input type="checkbox" ${all.length ? 'checked' : ''}><span>${esc(name)}</span></label>${all
+          .map(
+            ([k], i) =>
+              `<div class="rtime" data-k="${esc(k)}"><div><input type="time" aria-label="Time ${i + 1}, ${esc(name)}">${all.length > 1 ? `<button type="button" class="rdel">Remove</button>` : ''}</div><div class="rdays" role="group" aria-label="Days ${i + 1}, ${esc(name)}">${DAYS.map((d, i) => `<button type="button" data-n="${i + 1}" aria-label="${d}">${d[0]}</button>`).join('')}</div></div>`,
+          )
+          .join(
+            '',
+          )}${all.length && all.length < MAXR ? '<button type="button" class="radd">+ Add another time</button>' : ''}</div>`;
+      })
       .join('');
   }
-  el.querySelectorAll('.rem').forEach((x) => {
-    const m = S['rem-' + x.dataset.r],
-      is = !!m && !m.off,
+  el.querySelectorAll('.rtime').forEach((x) => {
+    const m = S[x.dataset.k],
       t = x.querySelector('[type=time]');
-    x.querySelector('[type=checkbox]').checked = is;
-    t.hidden = x.querySelector('.rdays').hidden = !is;
-    if (is && t != document.activeElement) t.value = m.time;
+    if (t != document.activeElement) t.value = m.time;
     x.querySelectorAll('.rdays button').forEach((b) => {
-      const o = is && m.days.includes(b.dataset.n);
+      const o = m.days.includes(b.dataset.n);
       b.className = o ? 'on' : '';
       b.setAttribute('aria-pressed', o);
     });
   });
 }
-function setRem(id, change) {
-  put('rem-' + id, {
-    time: id.startsWith('h-') ? '09:00' : '17:00',
-    days: '1234567',
-    ...S['rem-' + id],
-    type: 'remind',
-    for: id,
-    ...change,
-  });
+/* 3 hours after the last one, so a new time never lands on top of it */
+function nextTime(id) {
+  const last = remsOf(id)
+    .map(([, m]) => m.time)
+    .sort()
+    .pop();
+  return last
+    ? `${String((+last.slice(0, 2) + 3) % 24).padStart(2, '0')}${last.slice(2)}`
+    : id.startsWith('h-')
+      ? '09:00'
+      : '17:00';
 }
+const newRem = (id, k) => put(k, { type: 'remind', for: id, time: nextTime(id), days: '1234567' });
 ['rlist', 'hdr'].forEach((i) => {
   $(i).onchange = (e) => {
-    const id = e.target.closest('.rem').dataset.r;
-    if (e.target.type == 'time') return e.target.value && setRem(id, { time: e.target.value.slice(0, 5) });
-    setRem(id, { off: !e.target.checked });
-    if (e.target.checked && !push.on && !pushStop()) pushOn();
+    const id = e.target.closest('.rem').dataset.r,
+      k = e.target.closest('.rtime')?.dataset.k;
+    if (k) return e.target.value && put(k, { ...S[k], time: e.target.value.slice(0, 5) });
+    const is = e.target.checked,
+      all = remsOf(id);
+    if (is && !all.length) newRem(id, 'rem-' + id);
+    all.forEach(([k, m]) => put(k, { ...m, off: !is }));
+    if (is && !push.on && !pushStop()) pushOn();
   };
   $(i).onclick = (e) => {
-    const b = e.target.closest('.rdays button');
+    const b = e.target.closest('button');
     if (!b) return;
-    const id = b.closest('.rem').dataset.r,
-      old = S['rem-' + id].days,
-      n = b.dataset.n,
-      days = old.includes(n) ? old.replace(n, '') : [...(old + n)].sort().join('');
-    if (days) setRem(id, { days });
+    const box = b.closest('.rem'),
+      id = box.dataset.r,
+      again = (q) =>
+        [...document.querySelectorAll(`#${i} [data-r="${id}"] ${q}`)].pop()?.focus({ preventScroll: true });
+    if (b.classList.contains('radd')) {
+      newRem(id, `rem-${id}-${Date.now().toString(36)}`);
+      return again('.rdel');
+    }
+    const k = b.closest('.rtime').dataset.k,
+      m = S[k];
+    if (b.classList.contains('rdel')) {
+      put(k, null);
+      return again('.radd');
+    }
+    const n = b.dataset.n,
+      days = m.days.includes(n) ? m.days.replace(n, '') : [...(m.days + n)].sort().join('');
+    if (days) put(k, { ...m, days });
   };
 });
 function reminders() {
@@ -756,7 +786,7 @@ function reminders() {
   $('rurl').hidden = !me.admin;
   $('rurl').value = new URL('api/remind.php', location.href.split('#')[0]).href;
   $('hdm').textContent =
-    $('hd').open && S['rem-h-' + hid] && !S['rem-h-' + hid].off
+    $('hd').open && remOn('h-' + hid)
       ? stop || (push.on ? '' : 'Notifications are off for this device. Turn them on under Settings, Reminders.')
       : '';
 }
@@ -1316,7 +1346,7 @@ $('hdel').onclick = () => {
       delete S[k];
       dirty.add(k);
     }
-  if (S['rem-h-' + hid]) put('rem-h-' + hid, null);
+  remsOf('h-' + hid).forEach(([k]) => put(k, null));
   put('habit-' + hid, null);
   $('hd').close();
 };
