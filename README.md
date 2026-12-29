@@ -63,6 +63,7 @@ Then open http://localhost:8000. Without PHP the app also works, but saves only 
 
 - **Inviting people:** Settings > People > Make an invite link. A link works for 20 people and 14 days, and you can turn it off. Without a link, nobody can create an account, but anyone can try the app with everything saved on their own device.
 - **Reminders only:** Settings > What you use switches strength and cardio off for that person. Nothing is deleted.
+- **Sick or on holiday:** Freeze this week on the front page keeps every level from falling. Last week can be frozen from the Last week box.
 - **Someone forgot their password:** Settings > People > New password link. It works once, for 2 days.
 - **You forgot the owner password:** put an empty file named `reset-owner.txt` in the `data` folder on the server and open the site right away to choose a new one.
 - **Backup:** Settings > Your data > Download backup. To back up everyone, download the `data` folder from the server and keep it private.

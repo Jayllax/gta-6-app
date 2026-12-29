@@ -50,7 +50,7 @@ let uid = RAW.get('bw-uid') || '',
 const mine = (k, u = uid) => (u ? k + ':' + u : k),
   LS = { get: (k) => RAW.get(mine(k)), set: (k, v) => RAW.set(mine(k), v) };
 
-/* Records, one document each. Strength: date-day. Cardio: one per activity and day. Walk: date-walk {type:'walk',date,min,km}. Others: date-c-activity {type:'cardio',act,name,date,min,km}. Own goal: habit-id {type:'habit',id,name,goal,goals:[[week,goal]],icon,color,carry,created}, ticked per day in date-h-id {type:'check',h,date,time}. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. Workouts since plans came along also keep {name, lv, ex}, so changing a plan never changes history. Own plan: plan-own-id {type:'plan',id,name,lv,ex}. Saved (bookmarked) plan: fav-planid {type:'fav',plan}. settings can also hold {off, goals:{s:[[week,goal]],c:[...]}, since:{s:week}, away:{s:[[week,week]]} = weeks it was switched off, nudge:false = no reminder when a window is closing, have:'dbh'}. Reminder: rem-key {type:'remind',for,time:'08:30',days:'1234567',off}, where key and for are s, c or h-id. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
+/* Records, one document each. Strength: date-day. Cardio: one per activity and day. Walk: date-walk {type:'walk',date,min,km}. Others: date-c-activity {type:'cardio',act,name,date,min,km}. Own goal: habit-id {type:'habit',id,name,goal,goals:[[week,goal]],icon,color,carry,created}, ticked per day in date-h-id {type:'check',h,date,time}. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. Workouts since plans came along also keep {name, lv, ex}, so changing a plan never changes history. Own plan: plan-own-id {type:'plan',id,name,lv,ex}. Saved (bookmarked) plan: fav-planid {type:'fav',plan}. settings can also hold {off, goals:{s:[[week,goal]],c:[...]}, since:{s:week}, away:{s:[[week,week]]} = weeks it was switched off, nudge:false = no reminder when a window is closing, frozen:[week] = weeks no level can fall, have:'dbh'}. Reminder: rem-key {type:'remind',for,time:'08:30',days:'1234567',off}, where key and for are s, c or h-id. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
    S holds them all, with a copy in localStorage; dirty = ids not yet saved on the server. */
 let S = LS.get('bw-s') || {},
   dirty = new Set(LS.get('bw-d') || []),
@@ -925,6 +925,12 @@ $('out').onclick = async () => {
 const gives = (s) => s.lv ?? PM[s.day]?.lv ?? 's';
 const goalAt = (t, w) => (S.settings?.goals?.[t] || []).filter((x) => x[0] <= w).pop()?.[1] || 3;
 const wasOff = (t, w) => (S.settings?.away?.[t] || []).some(([a, b]) => a <= w && w <= b);
+/* A frozen week (sick or on holiday): levels cannot fall and nothing is carried over from it */
+const frozen = (w) => (S.settings?.frozen || []).includes(w);
+function freeze(w, is) {
+  const f = (S.settings?.frozen || []).filter((x) => x != w);
+  put('settings', { ...S.settings, type: 'settings', frozen: is ? [...f, w].sort() : f });
+}
 function weeks() {
   const A = {
     s: new Set(
@@ -951,8 +957,8 @@ function weeks() {
       const base = goalAt(t, w),
         goal = Math.min(7, base + carry[t]),
         n = [0, 1, 2, 3, 4, 5, 6].filter((i) => A[t].has(add(w, i))).length;
-      o[t] = { w, goal, base, extra: goal - base, n, lv: Math.min(n, goal), away: wasOff(t, w) };
-      carry[t] = goal - Math.min(n, goal);
+      o[t] = { w, goal, base, extra: goal - base, n, lv: Math.min(n, goal), away: wasOff(t, w) || frozen(w) };
+      carry[t] = frozen(w) ? 0 : goal - Math.min(n, goal);
     }
     out.push(o);
   }
@@ -981,8 +987,8 @@ function hweeks(h) {
       goal = Math.min(7, base + (h.carry ? carry : 0)),
       n = [0, 1, 2, 3, 4, 5, 6].filter((i) => S[cid(h, add(w, i))]).length,
       lv = Math.min(n, goal);
-    out.push({ w, goal, base, extra: goal - base, n, lv });
-    carry = goal - lv;
+    out.push({ w, goal, base, extra: goal - base, n, lv, away: frozen(w) });
+    carry = frozen(w) ? 0 : goal - lv;
   }
   return out;
 }
@@ -1005,17 +1011,17 @@ function climb(ws) {
       }
     } else if (i < ws.length - 1 && !x.away && lv) d = -1;
     lv += d;
-    return { w: x.w, lv, max, d, open };
+    return { w: x.w, lv, max, d, open, ice: frozen(x.w) };
   });
 }
 const wks = (t) => (typeof t == 'object' ? hweeks(t) : weeks().map((o) => o[t]));
 const rank = (t) => climb(wks(t)).at(-1);
 /* Ten marks for the ten levels you are climbing now */
 const lvl = (r) =>
-  `<div class="lvl"><span>Level ${r.lv}<small> of ${r.max}</small></span><i aria-hidden="true">${Array.from({ length: STEP }, (_, i) => `<i class="${i < (r.lv ? ((r.lv - 1) % STEP) + 1 : 0) ? 'got' : ''}"></i>`).join('')}</i></div>`;
+  `<div class="lvl"><span>Level ${r.lv}<small> of ${r.max}${r.ice ? ', frozen' : ''}</small></span><i aria-hidden="true">${Array.from({ length: STEP }, (_, i) => `<i class="${i < (r.lv ? ((r.lv - 1) % STEP) + 1 : 0) ? 'got' : ''}"></i>`).join('')}</i></div>`;
 /* Completion window: a bar that drains until the day (daily goals) or the week (all others) is over. windows() fills it in. */
 const win = (daily, done, need) =>
-  `<div class="win" data-daily="${+daily}" data-done="${+done}" data-need="${need}"><small>Completion window</small><i aria-hidden="true"><i></i></i><span></span></div>`;
+  `<div class="win" data-daily="${+daily}" data-done="${+done}" data-need="${need}" data-ice="${+(!daily && frozen(mon(now())))}"><small>Completion window</small><i aria-hidden="true"><i></i></i><span></span></div>`;
 const winOf = (t) => {
   const l = wks(t).at(-1),
     daily = (t.id ? goalH(t, l.w) : l.base) == 7,
@@ -1028,6 +1034,7 @@ function windows() {
   document.querySelectorAll('.win').forEach((x) => {
     const daily = x.dataset.daily == '1',
       done = x.dataset.done == '1',
+      ice = !done && x.dataset.ice == '1',
       from = daily ? now() : mon(now()),
       a = new Date(from + 'T00:00'),
       b = new Date(add(from, daily ? 1 : 7) + 'T00:00'),
@@ -1035,7 +1042,7 @@ function windows() {
       h = left / 36e5,
       days = Math.ceil(h / 24),
       // Late: three quarters of the time has passed, or every day that is left is needed
-      late = !done && (left / (b - a) <= 0.25 || (!daily && +x.dataset.need >= days)),
+      late = !done && !ice && (left / (b - a) <= 0.25 || (!daily && +x.dataset.need >= days)),
       time =
         h < 1
           ? `${Math.max(1, Math.round(h * 60))} min`
@@ -1044,10 +1051,13 @@ function windows() {
             : `${days} days`;
     x.classList.toggle('late', late);
     x.classList.toggle('done', done);
+    x.classList.toggle('ice', ice);
     x.querySelector('i > i').style.width = done ? '100%' : `${Math.max(2, (left / (b - a)) * 100)}%`;
     x.lastElementChild.textContent = done
       ? `Complete until ${daily ? 'tomorrow' : 'Monday'}`
-      : `${late ? 'Closing: ' : ''}${time} left`;
+      : ice
+        ? 'Frozen until Monday'
+        : `${late ? 'Closing: ' : ''}${time} left`;
   });
 }
 const on = (t) => !S.settings?.off?.[t];
@@ -1129,8 +1139,15 @@ function home() {
           : L.s.lv >= L.s.goal
             ? ['Strength goal reached', 'Extra workouts are a bonus and don’t count towards next week.']
             : ['Ready for strength', 'Your muscles have had time to recover.'];
-  $('tip').textContent = t1;
-  $('tip2').textContent = t2;
+  const ice = frozen(L.w),
+    rest = ice && !sT && !cT;
+  $('tip').textContent = rest ? 'Take the time you need' : t1;
+  $('tip2').textContent = rest ? 'This week is frozen, so your levels are safe.' : t2;
+  $('frzt').textContent = ice ? 'This week is frozen' : 'Sick or on holiday?';
+  $('frzp').textContent = ice
+    ? 'No level can fall, and nothing is carried over to next week. You can still go up. Only daily goals, such as medicine, remind you.'
+    : 'Freeze this week, Monday to Sunday, and no level can fall.';
+  $('frzb').textContent = ice ? 'Unfreeze this week' : 'Freeze this week';
   $('today').hidden = $('week').hidden = $('howsc').hidden = !on('s') && !on('c');
   $('goS').hidden = !on('s');
   $('goC').hidden = !on('c');
@@ -1182,6 +1199,7 @@ function lastWeek() {
             .map((t) => ({ t, r: climb(wks(t)).at(-2) }))
             .filter(({ r }) => r?.d || r?.open);
   $('lastw').hidden = !x.length;
+  $('lastf').hidden = !x.some(({ r }) => r.d < 0);
   $('lastl').innerHTML = x
     .map(
       ({ t, r }) =>
@@ -1189,6 +1207,14 @@ function lastWeek() {
     )
     .join('');
 }
+$('frzb').onclick = () => {
+  const w = mon(now());
+  freeze(w, !frozen(w));
+};
+$('lastf').onclick = () => {
+  freeze(add(mon(now()), -7), true);
+  say('Last week is frozen, so you keep the levels you had.');
+};
 $('lastb').onclick = () => {
   LS.set('bw-l', mon(now()));
   lastWeek();
@@ -1241,13 +1267,16 @@ function detail() {
   $('hdl').textContent = `${l.lv} of ${l.goal} this week.${l.extra ? ` ${l.extra} carried over.` : ''}`;
   $('hdv').innerHTML = lvl(r) + winOf(h);
   windows();
-  $('hdx').textContent = ok
-    ? r.lv == r.max
-      ? `This week is safe. Hold level ${r.max} next week to open level ${r.max + STEP}.`
-      : 'This week is safe. The next level can come next week.'
-    : r.lv == r.max
-      ? `Reach your goal this week to open level ${r.max + STEP}. Miss it and you fall to level ${r.lv - 1}.`
-      : `Reach your goal this week for level ${r.lv + 1}.${r.lv ? ` Miss it and you fall to level ${r.lv - 1}.` : ''}`;
+  $('hdx').textContent =
+    r.ice && !ok
+      ? `This week is frozen, so level ${r.lv} is safe.${r.lv < r.max ? ` Reach your goal anyway for level ${r.lv + 1}.` : ''}`
+      : ok
+        ? r.lv == r.max
+          ? `This week is safe. Hold level ${r.max} next week to open level ${r.max + STEP}.`
+          : 'This week is safe. The next level can come next week.'
+        : r.lv == r.max
+          ? `Reach your goal this week to open level ${r.max + STEP}. Miss it and you fall to level ${r.lv - 1}.`
+          : `Reach your goal this week for level ${r.lv + 1}.${r.lv ? ` Miss it and you fall to level ${r.lv - 1}.` : ''}`;
   remRows($('hdr'), [['h-' + h.id, 'Remind me']]);
   reminders();
   $('hdays').innerHTML = [...'MTWTFSS']
@@ -2209,7 +2238,7 @@ function hist() {
     .slice(0, 12)
     .map(
       ({ w }, i) =>
-        `<div class="wk"><span>${i ? `${fmt(w)} to ${fmt(add(w, 6))}` : 'This week'}</span>${cols
+        `<div class="wk"><span>${i ? `${fmt(w)} to ${fmt(add(w, 6))}` : 'This week'}${frozen(w) ? ', frozen' : ''}</span>${cols
           .map(([t, by]) => {
             const x = by[w];
             return x

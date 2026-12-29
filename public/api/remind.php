@@ -71,6 +71,11 @@ function progress(string $for, object $docs, DateTimeImmutable $day): ?object
         $order = $for === 's' ? -2 : -1;
         $need  = $goal;
     }
+    // Sick or on holiday: only daily goals of their own, such as medicine, carry on
+    $daily = $goal === 7 && str_starts_with($for, 'h-');
+    if (!$daily && in_array($week[0], (array) ($docs->settings->frozen ?? []), true)) {
+        return null;
+    }
     return (object) [
         'name' => $name, 'count' => count($days), 'goal' => $goal, 'need' => $need, 'order' => $order,
         'today' => in_array($day->format('Y-m-d'), $days, true),

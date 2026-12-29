@@ -322,6 +322,15 @@ button.go {
 .win.late > i > i {
   background: #ffd670;
 }
+.win.ice {
+  color: #a9dcff;
+}
+.win.ice > i > i {
+  background: #a9dcff;
+}
+#frzb {
+  margin-top: 12px;
+}
 .win.done > i > i {
   background: var(--a);
 }
