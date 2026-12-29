@@ -900,9 +900,6 @@ a {
   width: 24px;
   height: 24px;
 }
-.wide-only {
-  display: none !important;
-}
 #welcome .go {
   margin-top: 14px;
   width: 100%;
@@ -1025,9 +1022,6 @@ a {
   padding-left: 20px;
 }
 @media (min-width: 900px) {
-  .wide-only {
-    display: flex !important;
-  }
   #gear {
     display: none;
   }
@@ -1200,6 +1194,11 @@ body:has(#gate:not([hidden])) {
 @media (max-width: 899px) {
   #nav a {
     flex: 1 1 0;
+  }
+}
+@media (max-width: 374px) {
+  #nav a {
+    font-size: 11px;
   }
 }
 #welcome #wremind {
