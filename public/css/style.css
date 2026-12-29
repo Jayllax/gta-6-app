@@ -256,13 +256,143 @@ button.go {
   font-size: 18px;
   overflow-wrap: anywhere;
 }
-.hab .mark {
+.hab .tick {
   margin: 4px 12px 12px;
+  padding: 8px;
 }
-.hab .mark.ok {
+.hab .tick.ok {
   background: none;
   border-color: var(--a);
   color: var(--a);
+}
+/* The long-term level under a goal */
+.lvl {
+  margin-top: 12px;
+  font-weight: 800;
+  font-size: 16px;
+}
+.lvl small {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--soft);
+}
+.lvl > i {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+  margin-top: 6px;
+}
+.lvl > i > i {
+  height: 8px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--a) 20%, var(--bg));
+}
+.lvl > i > .got {
+  background: var(--a);
+}
+/* Completion window: drains until the day or week is over */
+.win {
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.win small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--soft);
+}
+.win > i {
+  display: block;
+  height: 8px;
+  margin: 5px 0 4px;
+  border-radius: 4px;
+  background: var(--line);
+}
+.win > i > i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--ink);
+}
+.win.late {
+  color: #ffd670;
+}
+.win.late > i > i {
+  background: #ffd670;
+}
+.win.done > i > i {
+  background: var(--a);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+  margin-top: 4px;
+}
+#hdx {
+  margin-top: 8px;
+}
+#lastl {
+  list-style: none;
+  margin: 8px 0 14px;
+  padding: 0;
+}
+#lastl li {
+  padding: 4px 0;
+}
+#lastl b {
+  color: var(--a);
+}
+/* Reminders */
+.rem {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+#rlist,
+#hdr {
+  margin-top: 16px;
+}
+.rem > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+.rem .chk {
+  margin: 0;
+  flex: 1;
+  align-items: center;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.rem [type='time'] {
+  height: 44px;
+  min-width: 104px;
+  padding: 0 10px;
+  font-size: 17px;
+  border: 1px solid #7d6f87;
+  border-radius: 10px;
+  background: var(--bg);
+}
+.rdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+.rdays button {
+  padding: 0;
+  background: var(--bg);
+}
+.rdays button.on {
+  background: var(--a);
+}
+#rtimer {
+  margin-top: 14px;
 }
 .rings .add {
   border: 2px dashed #54475f;
@@ -1120,7 +1250,7 @@ body:has(#gate:not([hidden])) {
   outline: 3px solid #fff;
   outline-offset: 2px;
 }
-.mark {
+.save-plan {
   position: relative;
   z-index: 1;
   flex: none;
@@ -1132,10 +1262,10 @@ body:has(#gate:not([hidden])) {
   background: none;
   color: var(--soft);
 }
-.plan .mark {
+.plan .save-plan {
   margin-right: -10px;
 }
-.mark svg {
+.save-plan svg {
   width: 26px;
   height: 26px;
   fill: none;
@@ -1143,10 +1273,10 @@ body:has(#gate:not([hidden])) {
   stroke-width: 2;
   stroke-linejoin: round;
 }
-.mark[aria-pressed='true'] {
+.save-plan[aria-pressed='true'] {
   color: var(--s);
 }
-.mark[aria-pressed='true'] svg {
+.save-plan[aria-pressed='true'] svg {
   fill: currentColor;
 }
 #chooser {

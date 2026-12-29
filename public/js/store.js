@@ -35,6 +35,12 @@ export const Store = {
   /* changes: {id: record} to save, {id: null} to delete */
   save: (uid, changes) => call('save', { uid, changes }),
 
+  /* Reminders on this device. All return {key, on, ran}: the site's key, if this device gets reminders, and seconds since the timer ran */
+  pushInfo: (endpoint) => call('pushinfo', { endpoint }),
+  pushOn: (device) => call('pushon', device),
+  pushOff: (endpoint) => call('pushoff', { endpoint }),
+  pushTest: (endpoint) => call('pushtest', { endpoint }),
+
   /* Your account */
   name: (name) => call('name', { name }),
   password: (password, next) => call('password', { password, new: next }),

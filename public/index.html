@@ -55,15 +55,20 @@
             <h3>Welcome!</h3>
             <p class="lead">
               Tell the app which equipment you have and how often you want to train. Then pick a workout, log some
-              cardio or add your own level.
+              cardio or add your own goal.
             </p>
             <button class="go" id="wgear">Set up my training</button
             ><button id="wremind">I only want reminders, not workouts</button>
           </div>
+          <div class="card box" id="lastw" hidden>
+            <h3>Last week</h3>
+            <ul id="lastl"></ul>
+            <button id="lastb">Got it</button>
+          </div>
           <div class="home">
             <div>
               <div class="rings" id="rings"></div>
-              <h2 class="sub">Your own levels</h2>
+              <h2 class="sub">Your own goals</h2>
               <p class="lead" id="todo"></p>
               <div class="rings" id="habs"></div>
             </div>
@@ -82,16 +87,27 @@
               <div class="card box" id="carry" hidden>
                 <h3>Carried over</h3>
                 <p class="lead" id="carryT"></p>
-                <button id="fresh">Clear carried levels</button>
+                <button id="fresh">Clear carried over</button>
               </div>
               <div class="card box">
                 <h3>How levels work</h3>
+                <ul class="tips">
+                  <li><b>Every goal has its own level.</b> Reach the goal for the week and it goes up by one.</li>
+                  <li><b>Miss a week</b> and that level falls by one. The others stay where they are.</li>
+                  <li>
+                    <b>The completion window</b> shows how long you have left. It lasts a day for daily goals and Monday
+                    to Sunday for the others.
+                  </li>
+                  <li>
+                    <b>Level 10 is the top at first.</b> Hold it for one more week and level 20 opens, then 30, and so
+                    on. What you have opened stays open.
+                  </li>
+                </ul>
                 <p class="lead" id="howsc">
-                  Finish a strength workout or log any cardio to gain a level. Your weekly goal is
-                  <span id="howg"></span>, Monday to Sunday, with one of each counting per day. You can change it in
-                  Settings. Any you miss are added to next week’s goal for that type, up to 7.
+                  Your weekly goal is <span id="howg"></span>, Monday to Sunday, with one of each counting per day. You
+                  can change it in Settings. Any you miss are added to next week, up to 7, but you do not need those
+                  extra ones to go up a level.
                 </p>
-                <p class="lead">Your own levels start fresh every Monday, unless you turn on carry over for one.</p>
               </div>
             </div>
           </div>
@@ -226,7 +242,7 @@
         <div id="v-history" hidden>
           <h1>History</h1>
           <div class="card box">
-            <h3>Levels by week</h3>
+            <h3>Goals and levels by week</h3>
             <div id="wks"></div>
           </div>
           <div id="logs"></div>
@@ -300,12 +316,12 @@
               <div class="card box">
                 <h3>What you use</h3>
                 <p class="lead">
-                  Switch off what you do not need. Your own levels are always there, so you can use the app just for
+                  Switch off what you do not need. Your own goals are always there, so you can use the app just for
                   reminders. Nothing is deleted, and you can switch it on again any time.
                 </p>
                 <label class="chk"
-                  ><input type="checkbox" id="us" /><span>Strength levels, workouts and exercises</span></label
-                ><label class="chk"><input type="checkbox" id="uc" /><span>Cardio levels</span></label>
+                  ><input type="checkbox" id="us" /><span>Strength goal, workouts and exercises</span></label
+                ><label class="chk"><input type="checkbox" id="uc" /><span>Cardio goal</span></label>
                 <label class="line" id="gsw"
                   >Strength goal per week
                   <select id="gs">
@@ -330,6 +346,32 @@
                   </select></label
                 >
                 <p class="note">A new goal starts this week. Earlier weeks stay as they were.</p>
+              </div>
+              <div class="card box">
+                <h3>Reminders</h3>
+                <p class="lead" id="remt"></p>
+                <div class="row">
+                  <button class="go" id="ron" hidden>Turn on notifications</button
+                  ><button id="rtest" hidden>Send a test</button><button id="roff" hidden>Turn off</button>
+                </div>
+                <p class="lead" id="rmsg" role="status"></p>
+                <div id="rtimer" hidden>
+                  <p class="lead" id="rtimer1"></p>
+                  <input id="rurl" class="search" readonly aria-label="Address for the timer" />
+                </div>
+                <label class="chk" id="rnudgew"
+                  ><input type="checkbox" id="rnudge" /><span
+                    >When a completion window is closing<small
+                      >If you are not done: 18:00 for daily goals, Saturday at 10:00 for weekly ones.</small
+                    ></span
+                  ></label
+                >
+                <div id="rlist"></div>
+                <p class="note">
+                  You are only reminded if you have not done it yet that day. The name of the goal can be seen on a
+                  locked phone. A reminder can be a few minutes late or fail to arrive, so do not let important medicine
+                  depend on it alone.
+                </p>
               </div>
               <div class="card box" data-need="s">
                 <h3>Your equipment</h3>
@@ -433,7 +475,7 @@
             placeholder="For example Tuesday strength"
         /></label>
         <label class="line"
-          >Gives a level in
+          >Counts towards
           <select id="plv">
             <option value="s">Strength</option>
             <option value="c">Cardio</option>
@@ -470,12 +512,16 @@
         <p class="lead" id="hdl"></p>
         <div id="hdays"></div>
         <p class="note">Forgot to tap? Tap a day to change it.</p>
-        <button class="wide" id="hedit">Edit</button><button class="wide" id="hdel">Delete this level</button
+        <div id="hdv" class="tiles"></div>
+        <p class="lead" id="hdx"></p>
+        <div id="hdr"></div>
+        <p class="note" id="hdm"></p>
+        <button class="wide" id="hedit">Edit</button><button class="wide" id="hdel">Delete this goal</button
         ><button class="wide go" id="hclose">Done</button>
       </dialog>
       <dialog id="hf" aria-labelledby="hft">
         <form id="hform">
-          <h2 id="hft">New level</h2>
+          <h2 id="hft">New goal</h2>
           <label class="f"
             >Name<input type="text" id="hname" maxlength="24" autocomplete="off" placeholder="For example Stretching"
           /></label>
@@ -487,7 +533,7 @@
           <div class="opts" id="hcol"></div>
           <label class="chk" id="hcw"
             ><input type="checkbox" id="hcarry" /><span
-              >Carry missed levels to next week<small
+              >Carry missed days to next week<small
                 >Leave this off for medicine and supplements. Missed doses should never be stacked.</small
               ></span
             ></label

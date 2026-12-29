@@ -30,3 +30,28 @@ self.addEventListener('fetch', (e) => {
     ? caches.match(e.request).then((hit) => hit || fresh())
     : fresh().catch(() => caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || Response.error())));
 });
+
+/* Reminders from the server. Every one must be shown, or the iPhone takes the permission away. */
+self.addEventListener('push', (e) => {
+  let m = {};
+  try {
+    m = e.data.json();
+  } catch {}
+  e.waitUntil(
+    self.registration.showNotification(m.title || 'Reminder', {
+      body: m.body || 'Open the app to see your goals.',
+      tag: m.tag || 'reminder',
+      icon: 'icons/icon-192.png',
+    }),
+  );
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window' }).then((all) => {
+      if (!all.length) return self.clients.openWindow('./#home');
+      all[0].postMessage('home');
+      return all[0].focus();
+    }),
+  );
+});

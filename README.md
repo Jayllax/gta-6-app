@@ -1,6 +1,6 @@
 # Get Those Abs 6
 
-A workout app for phone and computer, for you and the people you invite: weekly strength and cardio levels with your own goals, your own levels, 261 exercises with photos, ready-made plans, saved plans, a plan builder, random workouts, rest timer, cardio of any kind and history. Works at home, at the gym or just for reminders.
+A workout app for phone and computer, for you and the people you invite: weekly strength and cardio goals, your own goals, a level for each that rises and falls, reminders, 261 exercises with photos, ready-made plans, saved plans, a plan builder, random workouts, rest timer, cardio of any kind and history. Works at home, at the gym or just for reminders.
 
 Plain HTML, CSS and JavaScript, with a small PHP file that handles accounts and saving. No build step, no database and nothing to install. Needs PHP 8.1 or newer.
 
@@ -15,6 +15,9 @@ Plain HTML, CSS and JavaScript, with a small PHP file that handles accounts and 
 | `public/js/app.js` | How the app works |
 | `public/js/store.js` | Talks to the server |
 | `public/api/index.php` | Accounts, invites and saving. Limits are at the top. |
+| `public/api/files.php` | Reading and writing the files in `data`. Used by the other two. |
+| `public/api/push.php` | Encrypts and sends reminders |
+| `public/api/remind.php` | Opened by a timer every few minutes. Sends the reminders that are due. |
 | `public/privacy.html` | What is saved and who can see it. Read it, and change it if you change the app. |
 | `public/data/` | Accounts (hashed passwords) and training data. Created on the server and never committed. |
 | `public/sw.js` | Lets the app open without internet |
@@ -31,6 +34,13 @@ Plain HTML, CSS and JavaScript, with a small PHP file that handles accounts and 
 To update later: **Git > Pull**, then upload the `public` folder again.
 
 The domain must have HTTPS turned on. Login only works over HTTPS.
+
+## Turn on reminders
+
+1. In Simply's control panel, under **Website**, add a cronjob that opens `https://your-domain/api/remind.php` every 5 minutes. The app shows the exact address under **Settings > Reminders** until the timer runs.
+2. Each person turns on notifications on their own phone under **Settings > Reminders**. On iPhone, the app must be opened from the Home Screen.
+
+The keys for reminders are made by the server and saved in `data/push.php`. Without that file, everyone has to turn notifications on again.
 
 ## Put it on the phone
 

@@ -1842,7 +1842,7 @@ export const CARDIO = {
   other: 'Something else',
 };
 
-/* Ready-made plans: id, name, category, level it gives ('s' strength, 'c' cardio, '' none), text,
+/* Ready-made plans: id, name, category, goal it counts towards ('s' strength, 'c' cardio, '' none), text,
    exercises as [exercise, sets, reps, rest in seconds]. Leave out reps or rest to use what suits the exercise. */
 export const PLANS = [
   {
@@ -2342,7 +2342,7 @@ export const PLANS = [
     name: 'Cardio machines',
     cat: 'Gym machines',
     lv: 'c',
-    text: 'Three machines, one after the other. Gives a cardio level.',
+    text: 'Three machines, one after the other. Counts as cardio.',
     ex: [
       ['treadmill-walk', 1, '10 min'],
       ['bike', 1, '10 min'],
@@ -2413,7 +2413,7 @@ export const PLANS = [
     name: 'Cardio at home',
     cat: 'Cardio',
     lv: 'c',
-    text: 'Gets your pulse up without equipment. Gives a cardio level.',
+    text: 'Gets your pulse up without equipment. Counts as cardio.',
     ex: [
       ['star-jump', 3],
       ['mountain-climber', 3],
@@ -2427,7 +2427,7 @@ export const PLANS = [
     name: 'Jump rope intervals',
     cat: 'Cardio',
     lv: 'c',
-    text: 'Rope and core. Gives a cardio level.',
+    text: 'Rope and core. Counts as cardio.',
     ex: [
       ['jump-rope', 5, '45 sec', 30],
       ['mountain-climber', 3],
@@ -2440,7 +2440,7 @@ export const PLANS = [
     name: 'Morning stretch',
     cat: 'Stretching',
     lv: '',
-    text: 'Wake up your body. Gives no level.',
+    text: 'Wake up your body. Does not count towards a goal.',
     ex: [
       ['cat-stretch', 1],
       ['childs-pose', 1],
@@ -2455,7 +2455,7 @@ export const PLANS = [
     name: 'Stretch after training',
     cat: 'Stretching',
     lv: '',
-    text: 'Calm down after a workout. Gives no level.',
+    text: 'Calm down after a workout. Does not count towards a goal.',
     ex: [
       ['hamstring-lying', 1],
       ['quad-stretch', 1],
@@ -2471,7 +2471,7 @@ export const PLANS = [
     name: 'Desk break',
     cat: 'Stretching',
     lv: '',
-    text: 'Five minutes away from the screen. Gives no level.',
+    text: 'Five minutes away from the screen. Does not count towards a goal.',
     ex: [
       ['neck-stretch', 1],
       ['shoulder-stretch', 1],
@@ -2527,7 +2527,7 @@ export const LIGHT = {
   'split-squat': 2,
 };
 
-/* Own levels save the colour as its place in COL: only ever add at the end */
+/* Own goals save the colour as its place in COL: only ever add at the end */
 export const COL = [
   '#c9a3ee',
   '#ffd670',

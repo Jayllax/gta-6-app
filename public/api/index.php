@@ -6,6 +6,7 @@
  *   users.php       accounts, hashed passwords, logins and the invite link
  *   store-<id>.php  one file per person with everything they have logged
  *   limits.php      failed attempts per address, to slow down guessing
+ *   push.php        the keys and devices for reminders, see api/push.php
  *
  * They are JSON behind a PHP line that stops the script, so opening one in a browser
  * shows nothing even if .htaccess is ignored.
@@ -15,8 +16,9 @@
  */
 declare(strict_types=1);
 
-const DATA_DIR      = __DIR__ . '/../data';
-const GUARD         = "<?php http_response_code(404); exit; ?>\n";
+require __DIR__ . '/files.php';
+require __DIR__ . '/push.php';
+
 const COOKIE        = 'bench_login';
 const LOGIN_DAYS    = 180;
 const LOCK_MINUTES  = 15;
@@ -33,51 +35,6 @@ ini_set('display_errors', '0');
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
-
-/* ---------- Answers ---------- */
-
-function respond(array|object $data, int $status = 200): never
-{
-    http_response_code($status);
-    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    exit;
-}
-
-function fail(string $message, int $status): never
-{
-    respond(['error' => $message], $status);
-}
-
-/* ---------- Files ---------- */
-
-/** Reads a data file. Objects stay objects, so an empty {} is never turned into []. */
-function readData(string $name): ?object
-{
-    $file = DATA_DIR . "/$name.php";
-    if (!is_file($file)) {
-        return null;
-    }
-    $data = json_decode(substr((string) file_get_contents($file), strlen(GUARD)));
-    if (!is_object($data)) {
-        // Never carry on with an unreadable file: the next save would overwrite it
-        error_log("bench-workout: data/$name.php could not be read");
-        fail('The saved data could not be read.', 500);
-    }
-    return $data;
-}
-
-/** Writes to a temporary file first, so a crash can never leave half a file. */
-function writeData(string $name, object $data): void
-{
-    $file = DATA_DIR . "/$name.php";
-    $temp = DATA_DIR . "/$name." . bin2hex(random_bytes(6)) . '.tmp.php';
-    $text = GUARD . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-    if (@file_put_contents($temp, $text) !== strlen($text) || !@rename($temp, $file)) {
-        @unlink($temp);
-        fail('Could not save on the server.', 500);
-    }
-    @chmod($file, 0600);
-}
 
 /* ---------- Accounts ---------- */
 
@@ -231,11 +188,7 @@ if (!is_dir(DATA_DIR) && !@mkdir(DATA_DIR, 0700, true)) {
     fail('The data folder is missing and could not be created.', 500);
 }
 
-// One request at a time, so two devices can never overwrite each other's save
-$lock = @fopen(DATA_DIR . '/lock.php', 'c');
-if (!$lock || !flock($lock, LOCK_EX)) {
-    fail('The data folder is not writable.', 500);
-}
+$lock = takeLock();
 
 $input = json_decode((string) file_get_contents('php://input', false, null, 0, 3_000_000));
 if (!is_object($input)) {
@@ -427,8 +380,58 @@ if ($action === 'load' || $action === 'save') {
     respond(['rev' => $store->rev]);
 }
 
+/* ---------- Reminders: this device ---------- */
+
+if (in_array($action, ['pushinfo', 'pushon', 'pushoff', 'pushtest'], true)) {
+    $push = readData('push');
+    if (!$push) {
+        $push = newPush();
+        if (!$push) {
+            respond(['key' => null, 'on' => false, 'ran' => null]);
+        }
+        writeData('push', $push);
+    }
+    $endpoint = is_string($input->endpoint ?? null) ? $input->endpoint : '';
+    $mine     = array_values((array) ($push->subs->{$me} ?? []));
+    $others   = array_values(array_filter($mine, fn($d) => $d->endpoint !== $endpoint));
+
+    if ($action === 'pushon') {
+        $device = newDevice($input, hash('sha256', $_COOKIE[COOKIE]));
+        // A shared device only gets the reminders of the person who turned them on last
+        foreach ($push->subs as $id => $devices) {
+            $push->subs->{$id} = array_values(array_filter($devices, fn($d) => $d->endpoint !== $endpoint));
+        }
+        $push->subs->{$me} = array_slice([...$others, $device], -MAX_DEVICES);
+        writeData('push', $push);
+        $mine = $push->subs->{$me};
+    }
+    if ($action === 'pushoff') {
+        $push->subs->{$me} = $mine = $others;
+        writeData('push', $push);
+    }
+    $found = array_values(array_filter($mine, fn($d) => $d->endpoint === $endpoint))[0] ?? null;
+    if ($action === 'pushtest') {
+        if (!$found) {
+            fail('Turn on notifications on this device first.', 409);
+        }
+        if (($found->tested ?? 0) > time() - 5) {
+            fail('Wait a few seconds and try again.', 429);
+        }
+        $found->tested = time();
+        $job = pushJob($push, $found, ['title' => 'It works!', 'body' => 'Your reminders will look like this.', 'tag' => 'test']);
+        writeData('push', $push);
+        flock($lock, LOCK_UN);
+        $status = sendAll([$job])[0];
+        if ($status < 200 || $status > 299) {
+            fail("The test could not be sent ($status). Turn notifications off and on again.", 502);
+        }
+    }
+    respond(['key' => $push->public, 'on' => $found !== null, 'ran' => $push->ran ? time() - $push->ran : null]);
+}
+
 if ($action === 'logout') {
     $hash = hash('sha256', $_COOKIE[COOKIE]);
+    forgetDevices($me, $hash);
     $user->tokens = array_values(array_filter($user->tokens, fn($t) => $t->hash !== $hash));
     writeData('users', $db);
     setLoginCookie('', 1);
@@ -464,6 +467,7 @@ function removeUser(object $db, string $id): void
     unset($db->users->{$id});
     $db->codes = array_values(array_filter($db->codes, fn($c) => ($c->user ?? null) !== $id));
     writeData('users', $db);
+    forgetDevices($id);
     $file = DATA_DIR . "/store-$id.php";
     if (is_file($file) && !@unlink($file)) {
         fail('The account is gone, but its data file could not be deleted.', 500);
