@@ -35,7 +35,7 @@
         <p id="ge" role="alert"></p>
         <button class="go" id="gb">Log in</button>
         <div id="gmore">
-          <p class="note" id="gnew">New here? You need an invite link from the person who runs this site.</p>
+          <p class="note" id="gnew">New here? New accounts need an invite link.</p>
           <button type="button" id="gtry">Try it without an account</button>
         </div>
         <p class="note"><a href="privacy.html">Privacy and safety</a></p>
@@ -53,24 +53,19 @@
           <p class="lead" id="range"></p>
           <div class="card box" id="welcome" hidden>
             <h3>Welcome!</h3>
-            <p class="lead">
-              Tell the app which equipment you have and how often you want to train. Then pick a workout, log some
-              cardio or add your own goal.
-            </p>
-            <button class="go" id="wgear">Set up my training</button
-            ><button id="wremind">I only want reminders, not workouts</button>
+            <p class="lead">Choose equipment and weekly goals, or go straight to a workout, cardio or a custom goal.</p>
+            <button class="go" id="wgear">Set up training</button
+            ><button id="wremind">Use goals and reminders only</button>
           </div>
           <div class="card box" id="lastw" hidden>
             <h3>Last week</h3>
             <ul id="lastl"></ul>
-            <div class="row">
-              <button id="lastb">Got it</button><button id="lastf">I was sick or away, freeze it</button>
-            </div>
+            <div class="row"><button id="lastb">Got it</button><button id="lastf">Freeze last week</button></div>
           </div>
           <div class="home">
             <div>
               <div class="rings" id="rings"></div>
-              <h2 class="sub">Your own goals</h2>
+              <h2 class="sub">Custom goals</h2>
               <p class="lead" id="todo"></p>
               <div class="rings" id="habs"></div>
             </div>
@@ -83,7 +78,7 @@
                 </div>
               </div>
               <div class="card box" id="week">
-                <h3>Your days</h3>
+                <h3>Activity</h3>
                 <div class="days" id="dots"></div>
               </div>
               <div class="card box" id="carry" hidden>
@@ -99,21 +94,21 @@
               <div class="card box">
                 <h3>How levels work</h3>
                 <ul class="tips">
-                  <li><b>Every goal has its own level.</b> Reach the goal for the week and it goes up by one.</li>
-                  <li><b>Miss a week</b> and that level falls by one. The others stay where they are.</li>
                   <li>
-                    <b>The completion window</b> shows how long you have left. It lasts a day for daily goals and Monday
-                    to Sunday for the others.
+                    <b>Level:</b> every goal has one. A completed week raises it by one, a missed week lowers it by one.
                   </li>
                   <li>
-                    <b>Level 10 is the top at first.</b> Hold it for one more week and level 20 opens, then 30, and so
-                    on. What you have opened stays open.
+                    <b>Completion window:</b> the time left. One day for daily goals, Monday to Sunday for weekly goals.
                   </li>
+                  <li>
+                    <b>Level cap:</b> starts at 10. Completing another week at the cap unlocks 10 more levels, which
+                    stay unlocked.
+                  </li>
+                  <li><b>Frozen week:</b> levels cannot fall.</li>
                 </ul>
                 <p class="lead" id="howsc">
-                  Your weekly goal is <span id="howg"></span>, Monday to Sunday, with one of each counting per day. You
-                  can change it in Settings. Any you miss are added to next week, up to 7, but you do not need those
-                  extra ones to go up a level.
+                  Weekly goals: <span id="howg"></span>, with one of each counting per day. Missed ones carry over to
+                  the next week, up to 7 in total, but are not needed for a level.
                 </p>
               </div>
             </div>
@@ -122,12 +117,10 @@
         <div id="v-workout" hidden>
           <div id="chooser">
             <h1>Workouts</h1>
-            <p class="lead">
-              Pick what you feel like today. Finished workouts count towards your weekly goal, except stretching.
-            </p>
+            <p class="lead">Finished workouts count towards the weekly goal, except stretching.</p>
             <div class="card box" id="pdone" hidden></div>
             <div class="acts2">
-              <button class="go" id="prnd">Random workout</button><button id="pnew">Make my own plan</button>
+              <button class="go" id="prnd">Random workout</button><button id="pnew">Create plan</button>
             </div>
             <div id="pfavs" hidden>
               <h2 class="sub">Saved plans</h2>
@@ -165,28 +158,26 @@
             <details>
               <summary>Tips for weight, rest and safety</summary>
               <ul class="tips">
+                <li><b>Locks:</b> use a lock or clip on both ends of every bar and dumbbell.</li>
                 <li>
-                  <b>Locks:</b> never lift without a lock or clip on both ends. Without one the plates can slide off.
+                  <b>Weights:</b> with plates, the kg numbers count the plates only, not the bar or handle. Available
+                  weights are set under Settings.
                 </li>
                 <li>
-                  <b>Your weights:</b> with plates, the kg numbers count the plates only, not the handle. The list shows
-                  what you can build with the weights you set up under Settings.
+                  <b>Choosing a weight:</b> end each set with 1 to 3 good reps left. Start light with new exercises.
                 </li>
                 <li>
-                  <b>Choosing a weight:</b> end each set feeling you could do 1 to 3 more good reps. Start very light on
-                  anything new.
+                  <b>Progress:</b> when every set reaches the top of the rep range, go up one step in weight. At the
+                  heaviest weight, do slower or more reps.
                 </li>
                 <li>
-                  <b>Getting stronger:</b> when every set reaches the top of the rep range, go up one step in the list.
-                  At the heaviest load, lower for 3 seconds and do more reps, up to about 25.
+                  <b>Rest days:</b> muscles grow between workouts. Leave at least one day between strength workouts.
                 </li>
-                <li><b>Rest days:</b> muscles grow between workouts, so leave at least one day off after each.</li>
                 <li>
-                  <b>Bench:</b> before every set, check that the back support is locked in its notch. Stay under the
-                  bench’s weight limit (you plus the weights).
+                  <b>Bench:</b> check that the back support is locked before every set, and stay under the weight limit.
                 </li>
-                <li><b>Bar:</b> bench press with a bar only if you have separate stands or a spotter.</li>
-                <li><b>Pain:</b> muscle burn is fine. Stop if you feel sharp joint pain.</li>
+                <li><b>Bar:</b> bench press with a bar only with stands or a spotter.</li>
+                <li><b>Pain:</b> muscle burn is normal. Stop at sharp joint pain.</li>
               </ul>
             </details>
           </div>
@@ -238,13 +229,51 @@
             autocomplete="off"
           />
           <div class="jump" id="jump"></div>
-          <label class="chk"><input type="checkbox" id="lmine" /><span>Only what I have equipment for</span></label>
+          <label class="chk"><input type="checkbox" id="lmine" /><span>Only with available equipment</span></label>
           <p class="lead" id="ln" role="status"></p>
           <div id="lib" class="grid"></div>
           <p class="note" style="margin-top: 24px">
-            Photos: free-exercise-db, public domain. The equipment in the pictures may look a little different from
-            yours.
+            Photos: free-exercise-db, public domain. Equipment may look different from the pictures.
           </p>
+        </div>
+        <div id="v-goal" hidden>
+          <div class="row top"><button id="gback">‹ All goals</button><button id="hedit">Edit</button></div>
+          <h1 id="gname"></h1>
+          <div class="cols">
+            <div>
+              <div class="card box">
+                <h2>Today</h2>
+                <div id="gday"></div>
+                <div id="glist"></div>
+                <button class="go" id="gadd"></button>
+                <button id="gsub" hidden></button>
+              </div>
+              <div class="card box">
+                <h2>This week</h2>
+                <div id="gweek"></div>
+                <p class="lead" id="hdl"></p>
+                <div id="hdays"></div>
+                <p class="note" id="gforgot">Tap a day to change it.</p>
+              </div>
+            </div>
+            <div>
+              <div class="card box">
+                <h2>Level</h2>
+                <div id="hdv" class="tiles"></div>
+                <p class="lead" id="hdx"></p>
+              </div>
+              <div class="card box">
+                <h2>Reminders</h2>
+                <div id="hdr"></div>
+                <p class="note" id="hdm"></p>
+              </div>
+              <div class="card box" id="gpast">
+                <h2>Earlier weeks</h2>
+                <div id="gwks"></div>
+              </div>
+              <button class="wide" id="hdel">Delete this goal</button>
+            </div>
+          </div>
         </div>
         <div id="v-history" hidden>
           <h1>History</h1>
@@ -287,11 +316,11 @@
                     </form>
                   </details>
                   <details id="sleave">
-                    <summary>Delete my account</summary>
+                    <summary>Delete account</summary>
                     <form id="lform" class="stack">
                       <p class="lead">
-                        This deletes your account and everything you have logged from the server. It cannot be undone.
-                        Download a backup first if you want to keep it.
+                        Deletes the account and all logged data from the server. This cannot be undone. A backup can be
+                        downloaded first under Data.
                       </p>
                       <label
                         >Your password<input
@@ -300,15 +329,15 @@
                           required
                           maxlength="72"
                           autocomplete="current-password" /></label
-                      ><button>Delete my account and data</button>
+                      ><button>Delete account and data</button>
                       <p class="lead" id="lmsg" role="status"></p>
                     </form>
                   </details>
                 </div>
               </div>
               <div class="card box">
-                <h3>Your data</h3>
-                <p class="lead">Download everything you have logged, or add it from an earlier backup.</p>
+                <h3>Data</h3>
+                <p class="lead">Export all logged data, or import it from a backup.</p>
                 <div class="row">
                   <button id="bout">Download backup</button
                   ><label class="btn"
@@ -321,10 +350,10 @@
             </div>
             <div>
               <div class="card box">
-                <h3>What you use</h3>
+                <h3>Features</h3>
                 <p class="lead">
-                  Switch off what you do not need. Your own goals are always there, so you can use the app just for
-                  reminders. Nothing is deleted, and you can switch it on again any time.
+                  Strength and cardio can be turned off to use the app for custom goals and reminders only. Nothing is
+                  deleted, and levels are paused while a feature is off.
                 </p>
                 <label class="chk"
                   ><input type="checkbox" id="us" /><span>Strength goal, workouts and exercises</span></label
@@ -352,7 +381,7 @@
                     <option>7</option>
                   </select></label
                 >
-                <p class="note">A new goal starts this week. Earlier weeks stay as they were.</p>
+                <p class="note">Changes apply from this week. Earlier weeks stay the same.</p>
               </div>
               <div class="card box">
                 <h3>Reminders</h3>
@@ -368,38 +397,34 @@
                 </div>
                 <label class="chk" id="rnudgew"
                   ><input type="checkbox" id="rnudge" /><span
-                    >When a completion window is closing<small
-                      >If you are not done: 18:00 for daily goals, Saturday at 10:00 for weekly ones.</small
+                    >Completion window closing<small
+                      >For unfinished goals: daily goals at 18:00, weekly goals on Saturday at 10:00.</small
                     ></span
                   ></label
                 >
                 <div id="rlist"></div>
                 <p class="note">
-                  You are only reminded if you have not done it yet that day. The name of the goal can be seen on a
-                  locked phone. A reminder can be a few minutes late or fail to arrive, so do not let important medicine
-                  depend on it alone.
+                  Reminders are skipped once the goal is done for the day. Goal names are visible on a locked screen.
+                  Delivery can be delayed or fail, so do not rely on reminders alone for anything critical, such as
+                  medicine.
                 </p>
               </div>
               <div class="card box" data-need="s">
-                <h3>Your equipment</h3>
-                <p class="lead">Used for random workouts, and to show which plans and exercises fit you.</p>
+                <h3>Equipment</h3>
+                <p class="lead">Used for random workouts and to show matching plans and exercises.</p>
                 <div id="tools"></div>
               </div>
               <div class="card box" id="wcard">
-                <h3>Your weights</h3>
-                <p class="lead">The app uses these to show which weights you can pick.</p>
+                <h3>Weights</h3>
+                <p class="lead">Sets the weights that can be picked in workouts.</p>
                 <form id="wform">
                   <label class="chk"
-                    ><input type="radio" name="kind" value="plates" /><span
-                      >Plates I put on dumbbells or a bar</span
-                    ></label
+                    ><input type="radio" name="kind" value="plates" /><span>Plates for dumbbells or a bar</span></label
                   ><label class="chk"
-                    ><input type="radio" name="kind" value="fixed" /><span
-                      >Ordinary dumbbells with a fixed weight</span
-                    ></label
+                    ><input type="radio" name="kind" value="fixed" /><span>Dumbbells with a fixed weight</span></label
                   >
                   <div id="wp">
-                    <p class="f">Plates you have in total</p>
+                    <p class="f">Plates in total</p>
                     <div id="wplates"></div>
                     <button type="button" id="wadd">Add another plate</button
                     ><label class="line"
@@ -431,8 +456,8 @@
               <div class="card box" id="speople" hidden>
                 <h3>People</h3>
                 <p class="lead">
-                  Nobody can see each other’s training in the app, and neither can you. It is saved on your server
-                  though, so treat those files as private.
+                  Accounts cannot see each other’s data, and neither can the owner. The data is stored on the server, so
+                  treat those files as private.
                 </p>
                 <ul id="plist"></ul>
                 <div id="iw" hidden>
@@ -474,12 +499,7 @@
       <dialog id="pe" class="big" aria-labelledby="pt">
         <h2 id="pt">New plan</h2>
         <label class="f"
-          >Name<input
-            type="text"
-            id="pname"
-            maxlength="40"
-            autocomplete="off"
-            placeholder="For example Tuesday strength"
+          >Name<input type="text" id="pname" maxlength="40" autocomplete="off" placeholder="For example Upper body"
         /></label>
         <label class="line"
           >Counts towards
@@ -508,32 +528,46 @@
             autocomplete="off"
           />
           <div class="jump" id="kchips"></div>
-          <label class="chk"><input type="checkbox" id="kmine" /><span>Only what I have equipment for</span></label>
+          <label class="chk"><input type="checkbox" id="kmine" /><span>Only with available equipment</span></label>
           <p class="lead" id="kn" role="status"></p>
         </div>
         <ul id="klist"></ul>
         <button class="go" id="kdone">Done</button>
       </dialog>
-      <dialog id="hd" aria-labelledby="hdn">
-        <h2 id="hdn"></h2>
-        <p class="lead" id="hdl"></p>
-        <div id="hdays"></div>
-        <p class="note">Forgot to tap? Tap a day to change it.</p>
-        <div id="hdv" class="tiles"></div>
-        <p class="lead" id="hdx"></p>
-        <div id="hdr"></div>
-        <p class="note" id="hdm"></p>
-        <button class="wide" id="hedit">Edit</button><button class="wide" id="hdel">Delete this goal</button
-        ><button class="wide go" id="hclose">Done</button>
-      </dialog>
       <dialog id="hf" aria-labelledby="hft">
         <form id="hform">
           <h2 id="hft">New goal</h2>
           <label class="f"
-            >Name<input type="text" id="hname" maxlength="24" autocomplete="off" placeholder="For example Stretching"
+            >Name<input type="text" id="hname" maxlength="24" autocomplete="off" placeholder="For example Reading"
           /></label>
           <p class="f" id="hgl">Days per week</p>
           <div class="opts" id="hgoal" role="group" aria-labelledby="hgl"></div>
+          <label class="chk"
+            ><input type="checkbox" id="qon" /><span
+              >Split the day into steps<small>Adds a progress ring for each day.</small></span
+            ></label
+          >
+          <div id="qbox" hidden>
+            <div class="opts" id="qmode" role="group" aria-label="Kind of steps">
+              <button type="button" data-m="list">List</button><button type="button" data-m="amount">Amount</button>
+            </div>
+            <div id="ql">
+              <div id="qlist"></div>
+              <button type="button" id="qadd">+ Add a step</button>
+            </div>
+            <div class="q" id="qa" hidden>
+              <label class="f"
+                >Whole day<input type="text" inputmode="decimal" maxlength="7" id="qtotal" autocomplete="off"
+              /></label>
+              <label class="f"
+                >Unit<input type="text" maxlength="10" id="qunit" autocomplete="off" placeholder="pages, min"
+              /></label>
+              <label class="f"
+                >One tap adds<input type="text" inputmode="decimal" maxlength="7" id="qstep" autocomplete="off"
+              /></label>
+            </div>
+            <p class="note" id="qtext" role="status"></p>
+          </div>
           <p class="f">Icon</p>
           <div class="opts" id="hico"></div>
           <p class="f">Colour</p>
@@ -541,7 +575,7 @@
           <label class="chk" id="hcw"
             ><input type="checkbox" id="hcarry" /><span
               >Carry missed days to next week<small
-                >Leave this off for medicine and supplements. Missed doses should never be stacked.</small
+                >Not for medicine or supplements. Missed doses should never be doubled up.</small
               ></span
             ></label
           >

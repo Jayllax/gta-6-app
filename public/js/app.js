@@ -50,7 +50,7 @@ let uid = RAW.get('bw-uid') || '',
 const mine = (k, u = uid) => (u ? k + ':' + u : k),
   LS = { get: (k) => RAW.get(mine(k)), set: (k, v) => RAW.set(mine(k), v) };
 
-/* Records, one document each. Strength: date-day. Cardio: one per activity and day. Walk: date-walk {type:'walk',date,min,km}. Others: date-c-activity {type:'cardio',act,name,date,min,km}. Own goal: habit-id {type:'habit',id,name,goal,goals:[[week,goal]],icon,color,carry,created}, ticked per day in date-h-id {type:'check',h,date,time}. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. Workouts since plans came along also keep {name, lv, ex}, so changing a plan never changes history. Own plan: plan-own-id {type:'plan',id,name,lv,ex}. Saved (bookmarked) plan: fav-planid {type:'fav',plan}. settings can also hold {off, goals:{s:[[week,goal]],c:[...]}, since:{s:week}, away:{s:[[week,week]]} = weeks it was switched off, nudge:false = no reminder when a window is closing, frozen:[week] = weeks no level can fall, have:'dbh'}. Reminder: rem-key {type:'remind',for,time:'08:30',days:'1234567',off}, where for is s, c or h-id. key is the same for the first one and for-something for more. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
+/* Records, one document each. Strength: date-day. Cardio: one per activity and day. Walk: date-walk {type:'walk',date,min,km}. Others: date-c-activity {type:'cardio',act,name,date,min,km}. Own goal: habit-id {type:'habit',id,name,goal,goals:[[week,goal]],icon,color,carry,created,steps:{total,step,unit} or {list:[{id,name}]}}, ticked per day in date-h-id {type:'check',h,date,time}. A goal with steps that is only partly done that day: date-p-id {type:'part',h,date,amount} or {...,done:[step id]}. When the day is full, that becomes a tick. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. Workouts since plans came along also keep {name, lv, ex}, so changing a plan never changes history. Own plan: plan-own-id {type:'plan',id,name,lv,ex}. Saved (bookmarked) plan: fav-planid {type:'fav',plan}. settings can also hold {off, goals:{s:[[week,goal]],c:[...]}, since:{s:week}, away:{s:[[week,week]]} = weeks it was switched off, nudge:false = no reminder when a window is closing, frozen:[week] = weeks no level can fall, have:'dbh'}. Reminder: rem-key {type:'remind',for,time:'08:30',days:'1234567',off}, where for is s, c or h-id. key is the same for the first one and for-something for more. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
    S holds them all, with a copy in localStorage; dirty = ids not yet saved on the server. */
 let S = LS.get('bw-s') || {},
   dirty = new Set(LS.get('bw-d') || []),
@@ -119,7 +119,12 @@ const okW = (s) =>
     /^(s|c|h-[a-z0-9]+)$/.test(s.for) &&
     /^([01]\d|2[0-3]):[0-5]\d$/.test(s.time) &&
     /^[1-7]{1,7}$/.test(s.days),
-  ok = (s) => okS(s) || okR(s) || okW(s) || okC(s) || okH(s) || okT(s) || okG(s) || okP(s) || okF(s);
+  okQ = (s) =>
+    s?.type == 'part' &&
+    typeof s.h == 'string' &&
+    typeof s.date == 'string' &&
+    (+s.amount > 0 || Array.isArray(s.done)),
+  ok = (s) => okS(s) || okR(s) || okQ(s) || okW(s) || okC(s) || okH(s) || okT(s) || okG(s) || okP(s) || okF(s);
 /* Fills in what a plan leaves out: [id, sets, reps?, rest?] -> [id, sets, reps, note, rest] */
 const REST = { cardio: 30, stretch: 10, core: 45, chest: 90, back: 90, legs: 90 };
 const restOf = (k) => (BIG.includes(k) ? 120 : REST[E[k][5].g] || 60);
@@ -246,7 +251,7 @@ async function sync() {
 }
 /* The code in an invite or password link: https://.../#join-code */
 const linkCode = () => location.hash.match(/^#join-([a-z0-9]{10,40})$/)?.[1];
-const DEMO_TEXT = 'You are trying it out. Everything is saved on this device only.';
+const DEMO_TEXT = 'Trial mode. Data is saved on this device only.';
 /* Switches this device to the person the server says is logged in. Returns false when the page has to reload. */
 function adopt(s) {
   const old = uid;
@@ -320,13 +325,7 @@ async function openLink(code) {
 const NEWPW = 'Use at least 10 characters, and a password you do not use anywhere else.';
 const GATE = {
   login: ['Log in', 'Welcome back.', 'Log in', true, false],
-  setup: [
-    'Create the owner account',
-    'You are the first one here, so this account runs the site. ' + NEWPW,
-    'Create account',
-    true,
-    true,
-  ],
+  setup: ['Create the owner account', 'The first account manages the site. ' + NEWPW, 'Create account', true, true],
   join: [
     'Create your account',
     'Other people in the app cannot see what you log. ' + NEWPW,
@@ -437,11 +436,11 @@ const forget = () => {
 };
 function settings() {
   const demo = uid == 'demo' || !online;
-  $('sname').textContent = uid == 'demo' ? 'Trying it out' : me.name;
+  $('sname').textContent = uid == 'demo' ? 'Trial mode' : me.name;
   $('stext').textContent =
     uid == 'demo'
-      ? 'Nothing you log leaves this device. If you get an invite link and create an account, it comes along.'
-      : 'You are logged in' + (me.admin ? ' and run this site.' : '.');
+      ? 'Data stays on this device. It moves along when an account is created with an invite link.'
+      : 'Logged in' + (me.admin ? ' as the owner of this site.' : '.');
   $('slogin').hidden = uid != 'demo';
   $('sacc').hidden = $('out').hidden = uid == 'demo';
   $('sleave').hidden = me.admin;
@@ -667,16 +666,16 @@ $('rtest').onclick = async () => {
 };
 /* What stands in the way of reminders on this device, or '' */
 function pushStop() {
-  if (uid == 'demo') return 'You need an account to get reminders.';
+  if (uid == 'demo') return 'Reminders need an account.';
   if (!canPush)
     return iPhone && !navigator.standalone
       ? 'On iPhone, reminders only work from the Home Screen. In Safari, tap Share, then Add to Home Screen, and open the app from there.'
-      : 'This browser cannot show reminders. Try your phone or another browser.';
-  if (!online) return 'You are offline. Reminders you have already set still arrive when you are back online.';
+      : 'This browser cannot show reminders. Use a phone or another browser.';
+  if (!online) return 'Offline. Reminders that are already set still arrive once the device is online.';
   if (push.key === undefined) return 'One moment…';
   if (!push.key) return 'This server cannot send reminders.';
   if (Notification.permission == 'denied')
-    return 'Notifications are blocked. Allow them for this app in the settings of your phone or browser.';
+    return 'Notifications are blocked. Allow them for this app in the phone or browser settings.';
   return '';
 }
 const remItems = () => [
@@ -780,13 +779,13 @@ function reminders() {
   $('rtimer').hidden = !late;
   $('rtimer1').textContent = me.admin
     ? push.ran === null
-      ? 'One step left: your server needs a timer that sends the reminders. In Simply’s control panel, under Website, add a cronjob that opens this address every 5 minutes:'
-      : 'The timer on your server has stopped, so no reminders are sent. Check that the cronjob still opens this address:'
-    : 'Reminders are not being sent from this site right now. Tell the person who runs it.';
+      ? 'Setup needed: reminders are sent by a timer on the server. Add a cron job in the web host’s control panel that opens this address every 5 minutes:'
+      : 'The timer on the server has stopped, so no reminders are sent. Check that the cron job still opens this address:'
+    : 'Reminders are currently unavailable.';
   $('rurl').hidden = !me.admin;
   $('rurl').value = new URL('api/remind.php', location.href.split('#')[0]).href;
   $('hdm').textContent =
-    $('hd').open && remOn('h-' + hid)
+    view == 'goal' && remOn(gkey)
       ? stop || (push.on ? '' : 'Notifications are off for this device. Turn them on under Settings, Reminders.')
       : '';
 }
@@ -894,8 +893,8 @@ $('wform').onsubmit = (e) => {
   put('gear', g);
   const n = choices('flat-press').length;
   $('wmsg').textContent = n
-    ? `Saved. You can make ${n} different weights with two dumbbells.`
-    : 'Saved. You need at least four of the same plate to load two dumbbells.';
+    ? `Saved. ${n} weight combinations with two dumbbells.`
+    : 'Saved. Two dumbbells need at least four of the same plate.';
 };
 
 /* Backup and log out */
@@ -1102,17 +1101,17 @@ function levelUp(t, before) {
     name = h ? esc(h.name) : NAME[t];
   if (l.n <= before) return;
   const up = before < l.base && l.n >= l.base,
-    title = up ? (r.open ? `${name}: level ${r.max} is open!` : `${name} level ${r.lv}!`) : `${name} ${l.lv}/${l.goal}`,
+    title = up ? (r.open ? `${name}: level ${r.max} unlocked` : `${name} level ${r.lv}!`) : `${name} ${l.lv}/${l.goal}`,
     text = up
       ? r.open
-        ? `You held level ${r.lv}. Now climb towards ${r.max}.`
+        ? `Levels up to ${r.max} are now available.`
         : r.lv == r.max
-          ? `You reached the top! Hold it one more week to open level ${r.max + STEP}.`
-          : 'Weekly goal reached. Level up!'
+          ? `Level cap reached. One more completed week unlocks level ${r.max + STEP}.`
+          : 'Weekly goal complete.'
       : l.n > l.goal
-        ? 'Bonus day. Goal already done!'
+        ? 'Extra day. Goal already complete.'
         : l.lv >= l.goal
-          ? 'Everything done for this week!'
+          ? 'Goal complete for this week.'
           : `${l.goal - l.lv} more this week`;
   clearTimeout(levelUp.t);
   $('live').innerHTML =
@@ -1121,9 +1120,76 @@ function levelUp(t, before) {
     $('live').innerHTML = '';
   }, 4500);
 }
-const ring = (l, name, ic, col) => {
-  const g = 100 / l.goal;
-  return `<div class="ring" style="--a:${col}"><svg viewBox="0 0 100 100" role="img" aria-label="${name}, ${l.lv} of ${l.goal} this week">${Array.from({ length: l.goal }, (_, i) => `<circle cx="50" cy="50" r="44" pathLength="100" class="${i < l.lv ? 'f' : ''}" stroke-dasharray="${g - 2.5} ${100 - g + 2.5}" stroke-dashoffset="${-(i * g + 1.25)}"/>`).join('')}</svg><div><svg viewBox="0 0 24 24" aria-hidden="true"><use href="icons/icons.svg#i-${ic}"/></svg><b>${l.lv}/${l.goal}</b></div></div>`;
+/* A circle in n parts with lv of them filled. With many parts the gaps are left out. */
+const arc = (n, lv, rad, cls = '') => {
+  if (n > 14)
+    return `<circle cx="50" cy="50" r="${rad}" class="${cls}"/><circle cx="50" cy="50" r="${rad}" pathLength="100" class="${cls} ${lv ? 'f' : ''}" stroke-dasharray="${(lv / n) * 100} 100"/>`;
+  const g = 100 / n,
+    gap = n > 1 ? 2.5 : 0;
+  return Array.from(
+    { length: n },
+    (_, i) =>
+      `<circle cx="50" cy="50" r="${rad}" pathLength="100" class="${cls} ${i < lv ? 'f' : ''}" stroke-dasharray="${g - gap} ${100 - g + gap}" stroke-dashoffset="${-(i * g + gap / 2)}"/>`,
+  ).join('');
+};
+/* The week. For goals with steps, day is today and gets a thin ring inside. */
+const ring = (l, name, ic, col, day) =>
+  `<div class="ring" style="--a:${col}"><svg viewBox="0 0 100 100" role="img" aria-label="${name}, ${l.lv} of ${l.goal} this week">${arc(l.goal, l.lv, 44)}${day ? arc(day.n, day.lv, 35, 'day') : ''}</svg><div><svg viewBox="0 0 24 24" aria-hidden="true"><use href="icons/icons.svg#i-${ic}"/></svg><b>${l.lv}/${l.goal}</b></div></div>`;
+
+/* Goals with steps: a list of your own, or an amount that is filled bit by bit. Both have a total, so the rings work the same. */
+const MAXS = 50,
+  MAXL = 20;
+const stepsOf = (h) => {
+  const x = h.steps;
+  if (Array.isArray(x?.list)) {
+    const list = x.list.filter((i) => typeof i?.id == 'string' && typeof i.name == 'string').slice(0, MAXL);
+    return list.length ? { list, total: list.length, step: 1, unit: list.length == 1 ? 'step' : 'steps' } : null;
+  }
+  const t = r2(+x?.total),
+    p = r2(+x?.step);
+  return t > 0 && p > 0 && p < t && t / p <= MAXS ? { total: t, step: p, unit: String(x.unit || '') } : null;
+};
+const pid = (h, d) => `${d}-p-${h.id}`;
+/* How a day looks in parts: n in all, lv done, a = the amount, did = steps on the list that are done */
+const dayOf = (h, d) => {
+  const q = stepsOf(h);
+  if (!q) return null;
+  const full = !!S[cid(h, d)],
+    p = S[pid(h, d)],
+    did = q.list?.map((x) => x.id).filter((i) => full || p?.done?.includes(i)),
+    a = full ? q.total : q.list ? did.length : Math.min(r2(+p?.amount || 0), q.total),
+    n = Math.ceil(r2(q.total / q.step));
+  return { n, lv: a >= q.total ? n : Math.min(n - 1, Math.floor(r2(a / q.step))), a, did, ...q };
+};
+const unit = (q) => (q.unit ? ' ' + esc(q.unit) : '');
+/* Saves how far today is. A full day becomes a tick, and that counts for the week. */
+function setPart(h, full, part) {
+  const d = now();
+  if (full) {
+    if (S[pid(h, d)]) put(pid(h, d), null);
+    if (!S[cid(h, d)]) tickDay(h, d);
+    return;
+  }
+  if (S[cid(h, d)]) put(cid(h, d), null);
+  put(pid(h, d), part ? { type: 'part', h: h.id, date: d, ...part } : null);
+}
+function stepDay(h, dir) {
+  const q = dayOf(h, now()),
+    a = Math.max(0, r2(q.a + dir * q.step));
+  setPart(h, a >= q.total, a && { amount: a });
+}
+function stepTick(h, id) {
+  const q = dayOf(h, now()),
+    done = q.did.includes(id) ? q.did.filter((i) => i != id) : [...q.did, id];
+  setPart(h, done.length >= q.total, done.length && { done });
+}
+/* The first step on the list that is left */
+const nextOf = (q) => q.list?.find((x) => !q.did.includes(x.id));
+/* The button on the front page: the next bit of today */
+const doNext = (h) => {
+  const q = dayOf(h, now()),
+    x = q && nextOf(q);
+  x ? stepTick(h, x.id) : q ? stepDay(h, 1) : tickDay(h, now());
 };
 function home() {
   $('welcome').hidden = !!(S.gear || S.settings || past().length || walks().length || habits().length);
@@ -1154,29 +1220,29 @@ function home() {
   // Title and text for today: strength decides if it is in use, otherwise cardio
   const [t1, t2] = !on('s')
     ? cT
-      ? ['Cardio done today', 'Nice. More cardio today adds to the same day.']
-      : ['Ready for some cardio?', 'Any activity today counts.']
+      ? ['Cardio done today', 'More cardio today counts towards the same day.']
+      : ['Cardio today', 'Any activity counts.']
     : sT && (cT || !on('c'))
-      ? ['All done for today', 'Eat, sleep and recover.']
+      ? ['Done for today', 'Strength and cardio are logged.']
       : sT
-        ? ['Strength done today', 'Rest those muscles tomorrow. Cardio still counts today.']
+        ? ['Strength done today', 'A rest day is recommended tomorrow. Cardio still counts today.']
         : sY
           ? [
-              'Recovery day for strength',
-              'You trained yesterday, so today is a good day ' +
-                (on('c') ? 'for a walk or other easy cardio.' : 'to rest.'),
+              'Recovery day',
+              'Strength was trained yesterday.  ' +
+                (on('c') ? 'Light cardio fits well today.' : 'Rest is recommended today.'),
             ]
           : L.s.lv >= L.s.goal
-            ? ['Strength goal reached', 'Extra workouts are a bonus and don’t count towards next week.']
-            : ['Ready for strength', 'Your muscles have had time to recover.'];
+            ? ['Strength goal reached', 'Extra workouts do not count towards next week.']
+            : ['Ready for strength', 'Pick a plan or a random workout.'];
   const ice = frozen(L.w),
     rest = ice && !sT && !cT;
-  $('tip').textContent = rest ? 'Take the time you need' : t1;
-  $('tip2').textContent = rest ? 'This week is frozen, so your levels are safe.' : t2;
-  $('frzt').textContent = ice ? 'This week is frozen' : 'Sick or on holiday?';
+  $('tip').textContent = rest ? 'Frozen week' : t1;
+  $('tip2').textContent = rest ? 'Levels cannot fall this week.' : t2;
+  $('frzt').textContent = ice ? 'This week is frozen' : 'Freeze week';
   $('frzp').textContent = ice
-    ? 'No level can fall, and nothing is carried over to next week. You can still go up. Only daily goals, such as medicine, remind you.'
-    : 'Freeze this week, Monday to Sunday, and no level can fall.';
+    ? 'Levels cannot fall and nothing carries over. Completed goals still raise a level. Only daily custom goals send reminders.'
+    : 'For illness or holidays. Levels cannot fall during a frozen week, Monday to Sunday.';
   $('frzb').textContent = ice ? 'Unfreeze this week' : 'Freeze this week';
   $('today').hidden = $('week').hidden = $('howsc').hidden = !on('s') && !on('c');
   $('goS').hidden = !on('s');
@@ -1188,17 +1254,18 @@ function home() {
   const H = habits(),
     td = H.filter((h) => h.goal == 7 && !S[cid(h, d)]).map((h) => h.name);
   $('todo').textContent = !H.length
-    ? 'Add something you want to do every week.'
+    ? 'Create a goal with its own schedule, steps, reminders and level.'
     : td.length
       ? `Left today: ${td.join(', ')}.`
       : H.some((h) => h.goal == 7)
-        ? 'Everything daily is done for today.'
+        ? 'All daily goals are done.'
         : '';
   $('habs').innerHTML =
     H.map((h) => {
       const l = hlevel(h),
-        k = S[cid(h, d)];
-      return `<div class="card hab" style="--a:${hcol(h)}" data-h="${h.id}"><button class="open" aria-label="${esc(h.name)}, details">${ring(l, esc(h.name), hico(h), hcol(h))}<h2>${esc(h.name)}</h2>${l.extra ? `<p>${l.extra} carried over</p>` : ''}${lvl(rank(h))}${winOf(h)}</button><button class="tick ${k ? 'ok' : 'on'}">${k ? '✓ ' + (k.time ? 'Done ' + esc(k.time) : 'Done today') : 'Mark today'}</button></div>`;
+        k = S[cid(h, d)],
+        q = dayOf(h, d);
+      return `<div class="card hab" style="--a:${hcol(h)}" data-h="${h.id}"><button class="open" aria-label="${esc(h.name)}, details">${ring(l, esc(h.name), hico(h), hcol(h), q)}<h2>${esc(h.name)}</h2>${q ? `<p>${q.a} of ${q.total}${unit(q)} today</p>` : ''}${l.extra ? `<p>${l.extra} carried over</p>` : ''}${lvl(rank(h))}${winOf(h)}</button><button class="tick ${k ? 'ok' : 'on'}">${k ? '✓ ' + (k.time ? 'Done ' + esc(k.time) : 'Done today') : q ? (q.list ? 'Next: ' + esc(nextOf(q)?.name || '') : `+ ${q.step}${unit(q)}`) : 'Mark today'}</button></div>`;
     }).join('') + '<button class="add"><span>+</span>Add a goal</button>';
   lastWeek();
   windows();
@@ -1217,7 +1284,7 @@ function home() {
   $('carry').hidden = !x.length;
   $('carryT').textContent =
     x.map((t) => `${L[t].extra} ${NAME[t].toLowerCase()}`).join(' and ') +
-    ' from last week. If you were ill or away, you can clear this and go back to your normal goal.';
+    ' from last week. Clear to return to the normal goal.';
 }
 /* What last week did to the levels. Shown until it is read. */
 function lastWeek() {
@@ -1233,7 +1300,7 @@ function lastWeek() {
   $('lastl').innerHTML = x
     .map(
       ({ t, r }) =>
-        `<li style="--a:${t.id ? hcol(t) : CV[t]}"><b>${t.id ? esc(t.name) : NAME[t]}</b> ${r.open ? `held level ${r.lv}, so level ${r.max} is open` : `${r.d > 0 ? 'went up' : 'fell'} to level ${r.lv}`}</li>`,
+        `<li style="--a:${t.id ? hcol(t) : CV[t]}"><b>${t.id ? esc(t.name) : NAME[t]}</b> ${r.open ? `kept level ${r.lv} and unlocked level ${r.max}` : `${r.d > 0 ? 'went up' : 'fell'} to level ${r.lv}`}</li>`,
     )
     .join('');
 }
@@ -1243,24 +1310,26 @@ $('frzb').onclick = () => {
 };
 $('lastf').onclick = () => {
   freeze(add(mon(now()), -7), true);
-  say('Last week is frozen, so you keep the levels you had.');
+  say('Last week is frozen. Levels are restored.');
 };
 $('lastb').onclick = () => {
   LS.set('bw-l', mon(now()));
   lastWeek();
 };
 $('rings').onclick = (e) => {
-  const b = e.target.closest('button');
-  if (b) go(b.dataset.t == 's' ? 'workout' : 'cardio');
+  const b = e.target.closest('[data-t]');
+  if (b) go('goal-' + b.dataset.t);
 };
 
 /* Own goals: tick, details, add and edit */
-let hid = null,
+let gkey = null, // The goal that is open: s, c or h-id
+  hid = null, // and its id, if it is one of your own
   fv = null;
 const tickDay = (h, d) => {
   const b = hlevel(h).n,
     k = cid(h, d),
     n = new Date();
+  if (S[pid(h, d)]) put(pid(h, d), null);
   if (S[k]) put(k, null);
   else {
     put(k, {
@@ -1278,77 +1347,154 @@ $('habs').onclick = (e) => {
   if (!x) return;
   const h = S['habit-' + x.dataset.h];
   if (!h) return;
-  if (e.target.closest('.tick') && !S[cid(h, now())]) return tickDay(h, now());
-  hid = h.id;
-  detail();
-  $('hd').showModal();
+  if (e.target.closest('.tick') && !S[cid(h, now())]) return doNext(h);
+  go('goal-h-' + h.id);
 };
-function detail() {
-  const h = S['habit-' + hid];
-  if (!h) {
-    if ($('hd').open) $('hd').close();
-    return;
-  }
-  const l = hlevel(h);
-  $('hd').style.setProperty('--a', hcol(h));
-  $('hdn').textContent = h.name;
-  const r = rank(h),
-    ok = l.n >= l.base;
-  $('hdl').textContent = `${l.lv} of ${l.goal} this week.${l.extra ? ` ${l.extra} carried over.` : ''}`;
-  $('hdv').innerHTML = lvl(r) + winOf(h);
+const doneDays = (t) =>
+  new Set([
+    ...past()
+      .filter((s) => s.done && gives(s) == t)
+      .map((s) => s.date),
+    ...(t == 'c' ? walks().map((w) => w.date) : []),
+  ]);
+/* The arrow after a week in which the level moved */
+const sign = (r) =>
+  r.d > 0 || r.open
+    ? ` <span aria-label="up to level ${r.lv}">▲${r.lv}</span>`
+    : r.d < 0
+      ? ` <span aria-label="down to level ${r.lv}">▼${r.lv}</span>`
+      : '';
+/* The page of one goal: today, the week, the level, reminders and earlier weeks */
+function goalPage() {
+  const h = hid && S['habit-' + hid],
+    t = h || gkey;
+  if (hid && !h) return go('home');
+  const d = now(),
+    ws = wks(t),
+    l = ws.at(-1),
+    up = climb(ws),
+    r = up.at(-1),
+    ok = l.n >= l.base,
+    col = h ? hcol(h) : CV[t],
+    name = h ? esc(h.name) : NAME[t],
+    q = h && dayOf(h, d),
+    days = h ? null : doneDays(t),
+    did = (k) => (h ? !!S[cid(h, k)] : days.has(k)),
+    done = did(d);
+  $('v-goal').style.setProperty('--a', col);
+  $('gname').innerHTML =
+    `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="icons/icons.svg#i-${h ? hico(h) : t}"/></svg><span>${name}</span>`;
+  $('hedit').textContent = h ? 'Edit' : 'Change goal';
+  // Today
+  $('gday').innerHTML =
+    `<div class="ring"><svg viewBox="0 0 100 100" role="img" aria-label="Today: ${q ? `${q.a} of ${q.total}${unit(q)}` : done ? 'done' : 'not done yet'}">${q ? arc(q.n, q.lv, 44) : arc(1, +done, 44)}</svg><div aria-hidden="true">${q ? `<b>${q.a}</b><small>of ${q.total}${unit(q)}</small>` : `<b>${done ? '✓' : '–'}</b><small>${done ? 'Done' : 'Not yet'}</small>`}</div></div>`;
+  $('gadd').textContent = h
+    ? q
+      ? done
+        ? '✓ Done today'
+        : `+ ${q.step}${unit(q)}`
+      : done
+        ? '✓ Done today'
+        : 'Mark today'
+    : t == 's'
+      ? 'Go to workouts'
+      : 'Log cardio';
+  $('gadd').disabled = !!h && done;
+  $('gadd').hidden = !!q?.list;
+  $('glist').innerHTML = (q?.list || [])
+    .map((x) => {
+      const o = q.did.includes(x.id);
+      return `<button data-s="${esc(x.id)}" class="${o ? 'on' : ''}" aria-pressed="${o}"><i aria-hidden="true">${o ? '✓' : ''}</i><span>${esc(x.name)}</span></button>`;
+    })
+    .join('');
+  $('gsub').hidden = !h || !!q?.list || !(q ? q.a : done);
+  $('gsub').textContent = q ? `− ${q.step}${q.unit ? ' ' + q.unit : ''}` : 'Undo';
+  // This week
+  $('gweek').innerHTML = ring(l, name, h ? hico(h) : t, col);
+  $('hdl').textContent =
+    `${l.lv >= l.goal ? 'Goal complete' : `${l.goal - l.lv} to go`}${l.extra ? `, ${l.extra} carried over` : ''}`;
+  $('hdays').innerHTML = [...'MTWTFSS']
+    .map((c, i) => {
+      const k = add(l.w, i),
+        o = did(k),
+        x = h && dayOf(h, k),
+        part = x && !o && x.a ? Math.round((x.a / x.total) * 100) : 0;
+      return `<button data-d="${k}" class="${o ? 'on' : ''}" ${h ? `aria-pressed="${o}"` : ''} aria-label="${fmt(k)}${part ? `, ${x.a} of ${x.total}${unit(x)}` : h ? '' : o ? ', done' : ''}" ${part ? `style="background:linear-gradient(to top,color-mix(in srgb,var(--a) 45%,var(--bg)) ${part}%,var(--bg) ${part}%)"` : ''} ${!h || k > d ? 'disabled' : ''}><small>${c}</small>${o ? '✓' : dt(k).getDate()}</button>`;
+    })
+    .join('');
+  $('gforgot').hidden = !h;
+  // Level
+  $('hdv').innerHTML = lvl(r) + winOf(t);
   windows();
   $('hdx').textContent =
     r.ice && !ok
-      ? `This week is frozen, so level ${r.lv} is safe.${r.lv < r.max ? ` Reach your goal anyway for level ${r.lv + 1}.` : ''}`
+      ? `Frozen week. Level ${r.lv} is safe.${r.lv < r.max ? `  A completed goal still gives level ${r.lv + 1}.` : ''}`
       : ok
         ? r.lv == r.max
-          ? `This week is safe. Hold level ${r.max} next week to open level ${r.max + STEP}.`
-          : 'This week is safe. The next level can come next week.'
+          ? `Goal complete. One more completed week unlocks level ${r.max + STEP}.`
+          : 'Goal complete. The next level is available next week.'
         : r.lv == r.max
-          ? `Reach your goal this week to open level ${r.max + STEP}. Miss it and you fall to level ${r.lv - 1}.`
-          : `Reach your goal this week for level ${r.lv + 1}.${r.lv ? ` Miss it and you fall to level ${r.lv - 1}.` : ''}`;
-  remRows($('hdr'), [['h-' + h.id, 'Remind me']]);
+          ? `Complete this week to unlock level ${r.max + STEP}. A missed week lowers it to level ${r.lv - 1}.`
+          : `Complete this week for level ${r.lv + 1}.${r.lv ? `  A missed week lowers it to level ${r.lv - 1}.` : ''}`;
+  $('hdr').hidden = uid == 'demo';
+  remRows($('hdr'), [[gkey, 'Remind me']]);
   reminders();
-  $('hdays').innerHTML = [...'MTWTFSS']
-    .map((c, i) => {
-      const d = add(l.w, i),
-        o = !!S[cid(h, d)];
-      return `<button data-d="${d}" class="${o ? 'on' : ''}" aria-pressed="${o}" aria-label="${fmt(d)}" ${d > now() ? 'disabled' : ''}><small>${c}</small>${o ? '✓' : dt(d).getDate()}</button>`;
-    })
+  // Earlier weeks
+  $('gwks').innerHTML = ws
+    .map((x, i) => [x, up[i]])
+    .slice(0, -1)
+    .reverse()
+    .slice(0, 12)
+    .map(
+      ([x, u]) =>
+        `<div class="wk"><span>${fmt(x.w)} to ${fmt(add(x.w, 6))}${frozen(x.w) ? ', frozen' : ''}</span><b style="--a:${col}">${x.lv}/${x.goal}${sign(u)}</b></div>`,
+    )
     .join('');
+  $('gpast').hidden = ws.length < 2;
+  $('hdel').hidden = !h;
 }
-$('hdays').onclick = (e) => {
-  const b = e.target.closest('button'),
-    h = S['habit-' + hid];
-  if (b && h) {
-    tickDay(h, b.dataset.d);
-    detail();
-  }
-};
-$('hclose').onclick = () => $('hd').close();
-$('hedit').onclick = () => {
-  $('hd').close();
-  form(S['habit-' + hid]);
-};
-$('hd').onclose = () => {
+const undel = () => {
   delete $('hdel').dataset.y;
   $('hdel').textContent = 'Delete this goal';
 };
+$('gback').onclick = () => go('home');
+$('gadd').onclick = () => {
+  const h = hid && S['habit-' + hid];
+  if (!h) return $(gkey == 's' ? 'goS' : 'goC').click();
+  doNext(h);
+};
+$('gsub').onclick = () => {
+  const h = S['habit-' + hid];
+  stepsOf(h) ? stepDay(h, -1) : tickDay(h, now());
+};
+$('glist').onclick = (e) => {
+  const b = e.target.closest('button'),
+    id = b?.dataset.s;
+  if (!b) return;
+  stepTick(S['habit-' + hid], id);
+  document.querySelector(`#glist [data-s="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+};
+$('hdays').onclick = (e) => {
+  const b = e.target.closest('button'),
+    h = S['habit-' + hid];
+  if (b && h) tickDay(h, b.dataset.d);
+};
+$('hedit').onclick = () => (hid ? form(S['habit-' + hid]) : go('settings'));
 $('hdel').onclick = () => {
-  const b = $('hdel');
+  const b = $('hdel'),
+    id = hid;
   if (!b.dataset.y) {
     b.dataset.y = 1;
     b.textContent = 'Tap again to delete it and its history';
     return;
   }
   for (const k in S)
-    if (okT(S[k]) && S[k].h == hid) {
+    if ((okT(S[k]) || okQ(S[k])) && S[k].h == id) {
       delete S[k];
       dirty.add(k);
     }
-  remsOf('h-' + hid).forEach(([k]) => put(k, null));
-  put('habit-' + hid, null);
-  $('hd').close();
+  remsOf('h-' + id).forEach(([k]) => put(k, null));
+  put('habit-' + id, null); // This also leaves the page
 };
 function form(h) {
   const n = habits().length;
@@ -1357,6 +1503,15 @@ function form(h) {
 }
 function fopen() {
   $('hname').value = fv.name;
+  const q = fv.steps && stepsOf(fv);
+  $('qon').checked = !!q;
+  fmode(q && !q.list ? 'amount' : 'list');
+  $('qlist').innerHTML = '';
+  (q?.list || [{}, {}]).forEach(addStep);
+  $('qtotal').value = q && !q.list ? q.total : '';
+  $('qunit').value = q && !q.list ? q.unit : '';
+  $('qstep').value = q && !q.list ? q.step : '';
+  fsteps();
   fdraw();
   if (!$('hf').open) $('hf').showModal();
 }
@@ -1380,6 +1535,72 @@ function fdraw() {
   $('hcw').hidden = fv.goal == 7;
   $('hcarry').checked = !!fv.carry;
 }
+const sid4 = () => Math.random().toString(36).slice(2, 8);
+function addStep(x) {
+  if ($('qlist').children.length >= MAXL) return;
+  $('qlist').insertAdjacentHTML(
+    'beforeend',
+    `<div data-s="${esc(x.id || sid4())}"><input type="text" maxlength="40" autocomplete="off" aria-label="Step" placeholder="Name of the step" value="${esc(x.name || '')}"><button type="button" aria-label="Remove this step">×</button></div>`,
+  );
+}
+function fmode(m) {
+  fv.mode = m;
+  document.querySelectorAll('#qmode button').forEach((b) => {
+    b.className = b.dataset.m == m ? 'on' : '';
+    b.setAttribute('aria-pressed', b.dataset.m == m);
+  });
+  $('qa').hidden = m != 'amount';
+  $('ql').hidden = m != 'list';
+}
+/* What is typed about steps: null if it is switched off, false if something is missing */
+function fsteps() {
+  $('qbox').hidden = !$('qon').checked;
+  if (!$('qon').checked) return null;
+  let steps, text;
+  if (fv.mode == 'list') {
+    const list = [...$('qlist').children]
+      .map((x) => ({ id: x.dataset.s, name: x.firstChild.value.trim() }))
+      .filter((x) => x.name);
+    steps = list.length && { list };
+    text = list.length ? 'The day is done when every step is ticked off.' : 'Write at least one step.';
+    $('qadd').hidden = $('qlist').children.length >= MAXL;
+  } else {
+    const q = stepsOf({
+      steps: { total: num($('qtotal').value), step: num($('qstep').value), unit: $('qunit').value.trim() },
+    });
+    steps = q && { total: q.total, step: q.step, unit: q.unit };
+    text = q
+      ? `${Math.ceil(r2(q.total / q.step))} taps fill the day. Each one adds ${q.step}${q.unit ? ' ' + q.unit : ''}.`
+      : `Fill in both numbers. One tap must be smaller than the whole day, with at most ${MAXS} taps.`;
+  }
+  $('qtext').textContent = text;
+  return steps || false;
+}
+$('qon').onchange = $('qbox').oninput = fsteps;
+$('qmode').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  fmode(b.dataset.m);
+  fsteps();
+};
+const newStep = () => {
+  addStep({});
+  fsteps();
+  $('qlist').lastElementChild?.firstChild.focus();
+};
+$('qadd').onclick = newStep;
+$('qlist').onclick = (e) => {
+  if (!e.target.closest('button')) return;
+  e.target.closest('[data-s]').remove();
+  if (!$('qlist').children.length) addStep({});
+  fsteps();
+};
+$('qlist').onkeydown = (e) => {
+  if (e.key != 'Enter' || e.target.tagName != 'INPUT') return;
+  e.preventDefault(); // Enter goes to the next step, it does not save
+  const n = e.target.parentNode.nextElementSibling;
+  n ? n.firstChild.focus() : e.target.value.trim() && newStep();
+};
 $('hgoal').onclick = (e) => {
   const b = e.target.closest('button');
   if (b) {
@@ -1419,10 +1640,12 @@ $('hform').onsubmit = (e) => {
   const name = fv.name.trim();
   if (!name) {
     $('hname').focus();
-    $('hname').setCustomValidity('Give it a name first');
+    $('hname').setCustomValidity('Enter a name');
     $('hname').reportValidity();
     return;
   }
+  const steps = fsteps();
+  if (steps === false) return (fv.mode == 'list' ? $('qlist').firstChild.firstChild : $('qtotal')).focus();
   const id = fv.id || Date.now().toString(36),
     old = S['habit-' + id],
     w = mon(now()),
@@ -1436,9 +1659,16 @@ $('hform').onsubmit = (e) => {
     icon: fv.icon,
     color: fv.color,
     carry: fv.goal < 7 && !!fv.carry,
+    ...(steps && { steps }),
     created: fv.created || now(),
     order: fv.order || Date.now(),
   });
+  // Fewer steps can mean that today is already done, and another kind of steps starts today over
+  const h = S['habit-' + id],
+    p = S[pid(h, now())],
+    q = dayOf(h, now());
+  if (p && q?.a >= q?.total) setPart(h, true);
+  else if (p && !q?.a) put(pid(h, now()), null);
   $('hf').close();
 };
 $('wgear').onclick = () => go('settings');
@@ -1555,7 +1785,7 @@ const planCard = (p, ex, mine) => {
     .map((e) => `<img src="img/${e[0]}-2.webp" alt="" loading="lazy">`)
     .join(
       '',
-    )}</span><div class="pname"><button class="open" data-plan="${esc(p.id)}"><b>${esc(p.name)}</b></button>${markBtn(p)}</div>${p.text ? `<span>${esc(p.text)}</span>` : ''}<small>${ex.length} ${ex.length == 1 ? 'exercise' : 'exercises'}, about ${minutes(ex)} min${ex.some((e) => has(e[0], 'h')) ? ', hard' : ''}</small><small class="${miss ? 'miss' : ''}">${mine || (!t.length && p.cat == 'No equipment') ? '' : esc(p.cat) + '. '}${t.length ? (miss ? 'You are missing some of: ' : 'Needs: ') + needText(ex).toLowerCase() : 'No equipment needed'}</small></div>`;
+    )}</span><div class="pname"><button class="open" data-plan="${esc(p.id)}"><b>${esc(p.name)}</b></button>${markBtn(p)}</div>${p.text ? `<span>${esc(p.text)}</span>` : ''}<small>${ex.length} ${ex.length == 1 ? 'exercise' : 'exercises'}, about ${minutes(ex)} min${ex.some((e) => has(e[0], 'h')) ? ', hard' : ''}</small><small class="${miss ? 'miss' : ''}">${mine || (!t.length && p.cat == 'No equipment') ? '' : esc(p.cat) + '. '}${t.length ? (miss ? 'Some equipment missing:  ' : 'Needs: ') + needText(ex).toLowerCase() : 'No equipment needed'}</small></div>`;
 };
 function choose() {
   const mine = own(),
@@ -1569,14 +1799,14 @@ function choose() {
   show(
     'pown',
     mine.map((p) => planCard(p, p.ex, true)).join('') ||
-      '<p class="lead">No plans of your own yet. Make one, or open a ready-made plan and change it to fit you.</p>',
+      '<p class="lead">No plans yet. Create one, or customize a ready-made plan.</p>',
   );
   const cats = ['all', ...(chose() ? ['fits'] : []), ...new Set(PLANS.map((p) => p.cat))];
   if (!cats.includes(cat)) cat = 'all';
   $('pcats').innerHTML = cats
     .map(
       (c) =>
-        `<button data-c="${c}" aria-pressed="${c == cat}" class="${c == cat ? 'on' : ''}">${c == 'all' ? 'All' : c == 'fits' ? 'Fits my equipment' : c}</button>`,
+        `<button data-c="${c}" aria-pressed="${c == cat}" class="${c == cat ? 'on' : ''}">${c == 'all' ? 'All' : c == 'fits' ? 'Available equipment' : c}</button>`,
     )
     .join('');
   show(
@@ -1597,7 +1827,7 @@ function mark(b) {
   marks();
   if (b.isConnected) scrollBy({ top: b.getBoundingClientRect().top - y, behavior: 'instant' });
   else document.querySelector(`[data-mark="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
-  say(on ? 'Saved. You’ll find it at the top of Workouts.' : 'Removed from your saved plans.');
+  say(on ? 'Saved to the top of Workouts.' : 'Removed from saved plans.');
 }
 $('pcats').onclick = (e) => {
   const b = e.target.closest('button');
@@ -1633,7 +1863,7 @@ $('pedit').onclick = () => {
   // A ready-made or random workout is copied, so the original stays
   editPlan(
     p || {
-      name: day == 'r' ? 'My random mix' : `My ${planOf(day)?.name.toLowerCase() || 'plan'}`,
+      name: day == 'r' ? 'Random mix' : `My ${planOf(day)?.name.toLowerCase() || 'plan'}`,
       lv: now4().lv,
       ex: curEx(),
     },
@@ -1673,17 +1903,17 @@ function build() {
   $('dt').textContent = cur() ? sname(cur()) : now4().name;
   $('lead').textContent = `${p?.text ? p.text + ' ' : ''}About ${minutes(ex)} minutes. ${needText(ex)}.`;
   show('dmark', p ? markBtn(p) : '');
-  $('pedit').textContent = S['plan-' + day] ? 'Edit plan' : 'Make my own version';
+  $('pedit').textContent = S['plan-' + day] ? 'Edit plan' : 'Customize';
   $('rnd').hidden = day != 'r';
   $('rfocus').innerHTML = Object.entries(FOCUS)
     .map(([k, f]) => `<option value="${k}" ${k == rnd.focus ? 'selected' : ''}>${f[0]}</option>`)
     .join('');
   $('rtext').textContent = have()
-    ? `Uses what you have: ${[...have()]
+    ? `Equipment used: ${[...have()]
         .map((t) => TOOLS[t]?.toLowerCase())
         .filter(Boolean)
         .join(', ')}. Change it in Settings.`
-    : 'Uses no equipment. Tell the app what you have in Settings to get more variety.';
+    : 'No equipment selected. Add equipment in Settings for more variety.';
   $('list').innerHTML = ex
     .map(
       (e, j) =>
@@ -1699,7 +1929,7 @@ function paint() {
   const s = cur() || { day, ex: curEx(), sets: {}, kg: {} },
     n = ticks(s),
     t = total(s.ex || curEx());
-  $('count').textContent = `${n} of ${t} sets done. Tap a number when you finish that set.`;
+  $('count').textContent = `${n} of ${t} sets done. Tap a number to complete a set.`;
   $('fill').style.width = (n / t) * 100 + '%';
   $('rsh').hidden = $('rfw').hidden = n > 0 || !!s.done;
   document.querySelectorAll('#list .ex').forEach((x) => {
@@ -1931,7 +2161,7 @@ $('pdel').onclick = () => {
   const b = $('pdel');
   if (!b.dataset.y) {
     b.dataset.y = 1;
-    b.textContent = 'Tap again to delete. Your history stays';
+    b.textContent = 'Tap again to delete. History is kept';
     return;
   }
   if (S['fav-' + pe.id]) put('fav-' + pe.id, null);
@@ -1941,7 +2171,7 @@ $('pdel').onclick = () => {
 $('psave').onclick = () => {
   const name = pe.name.trim(),
     err = !name
-      ? 'Give your plan a name.'
+      ? 'Enter a name for the plan.'
       : !pe.ex.length
         ? 'Add at least one exercise.'
         : pe.ex.some((x) => x.mode != 'max' && !x.a)
@@ -2253,16 +2483,10 @@ $('dlg').onclick = (e) => {
 /* History */
 function hist() {
   const cols = [...['s', 'c'].filter(on), ...habits()].map((t) => {
-      const ws = wks(t),
-        up = climb(ws);
-      return [t, Object.fromEntries(ws.map((x, i) => [x.w, { ...x, r: up[i] }]))];
-    }),
-    sign = (r) =>
-      r.d > 0 || r.open
-        ? ` <span aria-label="up to level ${r.lv}">▲${r.lv}</span>`
-        : r.d < 0
-          ? ` <span aria-label="down to level ${r.lv}">▼${r.lv}</span>`
-          : '';
+    const ws = wks(t),
+      up = climb(ws);
+    return [t, Object.fromEntries(ws.map((x, i) => [x.w, { ...x, r: up[i] }]))];
+  });
   $('wks').innerHTML = weeks()
     .reverse()
     .slice(0, 12)
@@ -2299,11 +2523,11 @@ function hist() {
                     )
                     .join(
                       '',
-                    )}</ul>${s.done ? '' : '<p class="lead">Not finished, so it does not count yet.</p><button data-fin="1">Mark as finished</button>'}`
+                    )}</ul>${s.done ? '' : '<p class="lead">Not finished. Does not count yet.</p><button data-fin="1">Mark as finished</button>'}`
             }<button data-del="1">Delete</button></div>`,
         )
         .join('')
-    : `<p class="lead" style="margin-top:16px">${on('s') || on('c') ? 'Your workouts and cardio show up here.' : 'See each of your goals week by week above.'}</p>`;
+    : `<p class="lead" style="margin-top:16px">${on('s') || on('c') ? 'Workouts and cardio appear here.' : 'Goals are listed by week above.'}</p>`;
 }
 $('logs').onclick = (e) => {
   const b = e.target.closest('button');
@@ -2329,7 +2553,7 @@ function draw() {
   paint();
   home();
   cardio();
-  if ($('hd').open) detail();
+  if (view == 'goal') goalPage();
   if (view == 'history') hist();
   if (view == 'settings') {
     gearForm();
@@ -2348,21 +2572,34 @@ function go(v) {
   if (location.hash == '#' + v) route();
   else location.hash = v;
 }
+let homeY = 0;
 function route() {
+  const was = view,
+    m = location.hash.match(/^#goal-(s|c|h-([a-z0-9]+))$/);
+  if (was == 'home') homeY = scrollY;
   view = V.find((x) => '#' + x == location.hash) || 'home';
+  if (m && (m[2] ? S['habit-' + m[2]] : on(m[1]))) {
+    view = 'goal';
+    gkey = m[1];
+    hid = m[2] || null;
+    undel();
+  }
   if ((!on('s') && ['workout', 'exercises'].includes(view)) || (!on('c') && view == 'cardio')) view = 'home';
-  V.forEach((x) => {
+  [...V, 'goal'].forEach((x) => {
     $('v-' + x).hidden = x != view;
   });
   document
     .querySelectorAll('#nav a')
     .forEach((a) =>
-      a.hash == '#' + view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'),
+      a.hash == '#' + (view == 'goal' ? 'home' : view)
+        ? a.setAttribute('aria-current', 'page')
+        : a.removeAttribute('aria-current'),
     );
   draw();
   if (view == 'settings') settings();
   if (view == 'exercises') drawLib();
-  scrollTo(0, 0);
+  // Back from a goal: to where you were in the overview
+  scrollTo(0, was == 'goal' && view == 'home' ? homeY : 0);
 }
 addEventListener('hashchange', () => (linkCode() ? location.reload() : opened && route()));
 document.addEventListener('visibilitychange', () => {

@@ -2499,13 +2499,15 @@ export const BIG = ['flat-press', 'incline-press', 'close-press', 'push-up', 'on
 /* The weights everyone starts with. Each person can change theirs under Settings.
    plates: [kg, how many you own]. max: how many plates fit on each side. */
 export const GEAR = {
-  kind: 'plates',
+  kind: 'fixed',
+  fixed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12.5, 15, 17.5, 20, 22.5, 25, 30],
   plates: [
-    [2, 4],
-    [1.5, 4],
+    [10, 2],
+    [5, 4],
+    [2.5, 4],
     [1.25, 4],
   ],
-  max: 3,
+  max: 4,
 };
 /* First weight to try, in kg. Without one, the lightest is suggested */
 export const LIGHT = {

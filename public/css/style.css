@@ -242,8 +242,13 @@ button.go {
   padding: 16px 12px 8px;
   width: 100%;
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
 }
 .hab .ring {
+  width: 100%;
   max-width: 120px;
 }
 .hab .ring b {
@@ -264,6 +269,132 @@ button.go {
   background: none;
   border-color: var(--a);
   color: var(--a);
+}
+/* Today, inside the week, for goals with steps */
+.ring circle.day {
+  stroke-width: 5;
+  stroke: var(--line);
+}
+.ring circle.day.f {
+  stroke: var(--ink);
+}
+/* The page of one goal */
+#gname {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  color: var(--a);
+  overflow-wrap: anywhere;
+}
+#gname svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+#v-goal .card h2 {
+  font-size: 19px;
+}
+#v-goal .ring {
+  max-width: 190px;
+  margin: 10px auto 14px;
+}
+#v-goal .ring small {
+  font-size: 15px;
+  color: var(--soft);
+}
+#gday .ring b {
+  font-size: 38px;
+}
+#gadd,
+#gsub {
+  width: 100%;
+  margin-top: 0;
+}
+#v-goal #hdel {
+  margin-top: 12px;
+}
+#hdr {
+  margin-top: 0;
+}
+#hdr .rem {
+  border: 0;
+  padding: 4px 0 0;
+}
+#gadd:disabled {
+  opacity: 1;
+  background: none;
+  border: 1px solid var(--a);
+  color: var(--a);
+}
+#gsub {
+  margin-top: 10px;
+}
+#gweek + .lead {
+  text-align: center;
+}
+.q {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+#qmode {
+  grid-template-columns: 1fr 1fr;
+}
+#qlist > div {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+#qlist button {
+  flex: none;
+  width: 48px;
+  padding: 0;
+}
+#hf #qlist input {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+#qadd {
+  width: 100%;
+  margin-top: 10px;
+}
+.hab .tick {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#glist button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  text-align: left;
+  background: var(--bg);
+}
+#glist span {
+  overflow-wrap: anywhere;
+}
+#glist i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--a);
+  border-radius: 50%;
+  font-style: normal;
+  font-weight: 800;
+}
+#glist .on i {
+  background: var(--a);
+  color: var(--bg);
+}
+#glist button.on {
+  color: inherit;
 }
 /* The long-term level under a goal */
 .lvl {
@@ -729,7 +860,6 @@ dialog .wide {
   width: 100%;
   margin-top: 16px;
 }
-#hd h2,
 #hf h2 {
   color: var(--a);
 }
@@ -1332,7 +1462,8 @@ body:has(#gate:not([hidden])) {
   justify-content: space-between;
   gap: 12px;
 }
-#session .top {
+#session .top,
+#v-goal .top {
   justify-content: space-between;
   margin: 0 0 18px;
 }

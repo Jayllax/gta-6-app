@@ -26,7 +26,7 @@ function done(): never
     exit('OK');
 }
 
-/** How a goal is going on a day: {name, count, goal, today, order}, or null if it is gone or switched off. */
+/** How a goal is going on a day: {name, count, goal, need, today, part, order}, or null if it is gone or switched off. */
 function progress(string $for, object $docs, DateTimeImmutable $day): ?object
 {
     $monday = $day->modify('monday this week');
@@ -44,6 +44,17 @@ function progress(string $for, object $docs, DateTimeImmutable $day): ?object
         $order = (int) ($habit->order ?? 0);
         $first = array_search($habit->created ?? '', $week, true);
         $need  = $first ? min($goal, 7 - $first) : $goal; // The week it was made is shorter
+        // How far today is, for a goal with steps
+        $steps = $habit->steps ?? null;
+        $some  = $docs->{$day->format('Y-m-d') . "-p-$id"} ?? null;
+        $part  = '';
+        if (isset($steps->list)) {
+            $left = array_filter($steps->list, fn($x) => !in_array($x->id, (array) ($some->done ?? []), true));
+            $all  = count($steps->list);
+            $part = $all - count($left) . " of $all " . ($all === 1 ? 'step' : 'steps') . ' done today.';
+        } elseif (isset($steps->total)) {
+            $part = ($some->amount ?? 0) . " of $steps->total" . rtrim(' ' . ($steps->unit ?? '')) . ' so far today.';
+        }
     } else {
         $settings = $docs->settings ?? null;
         if ($settings->off->{$for} ?? false) {
@@ -70,6 +81,7 @@ function progress(string $for, object $docs, DateTimeImmutable $day): ?object
         $name  = $for === 's' ? 'Strength' : 'Cardio';
         $order = $for === 's' ? -2 : -1;
         $need  = $goal;
+        $part  = '';
     }
     // Sick or on holiday: only daily goals of their own, such as medicine, carry on
     $daily = $goal === 7 && str_starts_with($for, 'h-');
@@ -78,7 +90,7 @@ function progress(string $for, object $docs, DateTimeImmutable $day): ?object
     }
     return (object) [
         'name' => $name, 'count' => count($days), 'goal' => $goal, 'need' => $need, 'order' => $order,
-        'today' => in_array($day->format('Y-m-d'), $days, true),
+        'today' => in_array($day->format('Y-m-d'), $days, true), 'part' => $part,
     ];
 }
 
@@ -89,9 +101,9 @@ function messageFor(object $reminder, object $docs, DateTimeImmutable $day): ?ar
     if (!$p || $p->today || $p->count >= $p->goal) {
         return null;
     }
-    $title = ['s' => 'Time to train', 'c' => 'Time for some cardio'][$reminder->for] ?? $p->name;
+    $title = ['s' => 'Strength reminder', 'c' => 'Cardio reminder'][$reminder->for] ?? $p->name;
     $what  = ['s' => 'workouts ', 'c' => 'cardio days '][$reminder->for] ?? '';
-    $text  = $p->goal === 7 && !$what ? 'Tap to mark it as done today.' : "$p->count of $p->goal {$what}done this week.";
+    $text  = $p->part ?: ($p->goal === 7 && !$what ? 'Not done yet today.' : "$p->count of $p->goal {$what}done this week.");
     return ['title' => $title, 'body' => $text, 'tag' => "$reminder->for-" . ($reminder->time ?? '')];
 }
 
@@ -127,7 +139,7 @@ function closingMessage(bool $daily, object $docs, DateTimeImmutable $day): ?arr
     $end  = $daily ? 'The window closes at midnight.' : 'The window closes Sunday at midnight.';
     return [
         'title' => count($open) === 1 ? $open[0]->name . ': window closing' : count($open) . ' windows closing',
-        'body'  => (count($open) === 1 && $daily ? '' : "$list. ") . $end,
+        'body'  => (count($open) === 1 && $daily ? ($open[0]->part ? $open[0]->part . ' ' : '') : "$list. ") . $end,
         'tag'   => $daily ? 'closing-day' : 'closing-week',
     ];
 }
