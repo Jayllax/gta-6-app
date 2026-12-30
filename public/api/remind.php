@@ -243,7 +243,7 @@ function levels(string $for, object $docs, DateTimeImmutable $day): array
                 $open = true;
                 $max += LEVEL_STEP;
             }
-        } elseif ($week < $now && !$away && $lv) {
+        } elseif ($week < $now && !$away && $lv && $n < ($goal > 5 ? $goal - 1 : $goal)) { // As keeps() in js/app.js
             $d = -1;
         }
         $lv     += $d;

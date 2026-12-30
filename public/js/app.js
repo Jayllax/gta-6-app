@@ -1293,6 +1293,8 @@ const hlevel = (h) => hweeks(h).at(-1);
    At the top level, one more good week opens ten new levels, and those stay open. Days carried over from last week are not needed for a level.
    Worked out from the log every time, so it is always right, also after a late sync. Returns one {w, lv, max, d, open} per week. */
 const STEP = 10;
+/* The days that keep a level. With a goal of 6 or 7 days a week, one missed day does not cost the level, but going up takes them all. */
+const keeps = (base) => (base > 5 ? base - 1 : base);
 function climb(ws) {
   let lv = 0,
     max = STEP;
@@ -1305,7 +1307,7 @@ function climb(ws) {
         open = true;
         max += STEP;
       }
-    } else if (i < ws.length - 1 && !x.away && lv) d = -1;
+    } else if (i < ws.length - 1 && !x.away && lv && x.n < keeps(x.base)) d = -1;
     lv += d;
     return { w: x.w, lv, max, d, open, ice: frozen(x.w) };
   });
@@ -1656,6 +1658,13 @@ function goalPage() {
     up = climb(ws),
     r = up.at(-1),
     ok = l.n >= l.base,
+    risk = !r.lv
+      ? ''
+      : l.n >= keeps(l.base)
+        ? ' ' + tx`Level ${r.lv} is safe.`
+        : ' ' +
+          tx`A missed week lowers it to level ${r.lv - 1}.` +
+          (l.base > 5 ? ' ' + tr('One missed day does not cost the level.') : ''),
     col = h ? hcol(h) : CV[t],
     name = h ? esc(h.name) : NAME[t],
     q = h && dayOf(h, d),
@@ -1716,11 +1725,8 @@ function goalPage() {
           ? tx`Goal complete. One more completed week unlocks level ${r.max + STEP}.`
           : tr('Goal complete. The next level is available next week.')
         : r.lv == r.max
-          ? tx`Complete this week to unlock level ${r.max + STEP}.` +
-            ' ' +
-            tx`A missed week lowers it to level ${r.lv - 1}.`
-          : tx`Complete this week for level ${r.lv + 1}.` +
-            (r.lv ? ' ' + tx`A missed week lowers it to level ${r.lv - 1}.` : '');
+          ? tx`Complete this week to unlock level ${r.max + STEP}.` + risk
+          : tx`Complete this week for level ${r.lv + 1}.` + risk;
   $('hdr').hidden = uid == 'demo';
   remRows($('hdr'), [[gkey, tr('Remind me')]]);
   reminders();
@@ -1819,6 +1825,7 @@ function fdraw() {
   $('hico').innerHTML = quick(QI, fv.icon).map(ib).join('') + pl(fv.mi, 'icons') + (fv.mi ? all(ICOG, ib) : '');
   $('hcol').innerHTML = quick(QC, fv.color).map(cb).join('') + pl(fv.mc, 'colours') + (fv.mc ? all(COLG, cb) : '');
   $('hcw').hidden = fv.goal == 7;
+  $('hspare').hidden = fv.goal < 6;
   $('hcarry').checked = !!fv.carry;
 }
 const sid4 = () => Math.random().toString(36).slice(2, 8);

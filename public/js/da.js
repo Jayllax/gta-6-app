@@ -566,6 +566,13 @@ export default {
   'No connection to the server.': 'Ingen forbindelse til serveren.',
   'Something went wrong.': 'Noget gik galt.',
 
+  'Missed day:': 'Misset dag:',
+  'goals of 6 or 7 days a week keep their level with one missed day.':
+    'mål på 6 eller 7 dage om ugen beholder deres level med én misset dag.',
+  'One missed day a week does not cost a level.': 'Én misset dag om ugen koster ikke et level.',
+  'One missed day does not cost the level.': 'Én misset dag koster ikke levelet.',
+  'Level {0} is safe.': 'Level {0} er i sikkerhed.',
+
   /* Groups, equipment, activities and icons */
   Chest: 'Bryst',
   Back: 'Ryg',
