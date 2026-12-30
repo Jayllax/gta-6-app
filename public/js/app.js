@@ -50,7 +50,7 @@ let uid = RAW.get('bw-uid') || '',
 const mine = (k, u = uid) => (u ? k + ':' + u : k),
   LS = { get: (k) => RAW.get(mine(k)), set: (k, v) => RAW.set(mine(k), v) };
 
-/* Records, one document each. Strength: date-day. Cardio: one per activity and day. Walk: date-walk {type:'walk',date,min,km,kcal}. Others: date-c-activity {type:'cardio',act,name,date,min,km,kcal}. Body weight: date-kg {type:'weight',date,kg}. profile {type:'profile',name,pic}, where pic is a small square JPEG as a data address. Own goal: habit-id {type:'habit',id,name,goal,goals:[[week,goal]],icon,color,carry,created,steps:{total,step,unit} or {list:[{id,name}]}}, ticked per day in date-h-id {type:'check',h,date,time}. A goal with steps that is only partly done that day: date-p-id {type:'part',h,date,amount} or {...,done:[step id]}. When the day is full, that becomes a tick. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. Workouts since plans came along also keep {name, lv, ex}, so changing a plan never changes history. Own plan: plan-own-id {type:'plan',id,name,lv,ex}. Saved (bookmarked) plan: fav-planid {type:'fav',plan}. settings can also hold {off, goals:{s:[[week,goal]],c:[...]}, since:{s:week}, away:{s:[[week,week]]} = weeks it was switched off, nudge:false = no reminder when a window is closing, levels:false = no message when a level changes, sound:false, frozen:[week] = weeks no level can fall, have:'dbh'}. Reminder: rem-key {type:'remind',for,time:'08:30',days:'1234567',off}, where for is s, c or h-id. key is the same for the first one and for-something for more. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
+/* Records, one document each. Strength: date-day. Cardio: one per activity and day. Walk: date-walk {type:'walk',date,min,km,kcal}. Others: date-c-activity {type:'cardio',act,name,date,min,km,kcal}. Body weight: date-kg {type:'weight',date,kg}. Calories eaten that day: date-kcal {type:'intake',date,kcal}. profile {type:'profile',name,pic}, where pic is a small square JPEG as a data address. Own goal: habit-id {type:'habit',id,name,goal,goals:[[week,goal]],icon,color,carry,created,steps:{total,step,unit} or {list:[{id,name}]}}, ticked per day in date-h-id {type:'check',h,date,time}. A goal with steps that is only partly done that day: date-p-id {type:'part',h,date,amount} or {...,done:[step id]}. When the day is full, that becomes a tick. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. Workouts since plans came along also keep {name, lv, ex}, so changing a plan never changes history. Own plan: plan-own-id {type:'plan',id,name,lv,ex}. Saved (bookmarked) plan: fav-planid {type:'fav',plan}. settings can also hold {off, goals:{s:[[week,goal]],c:[...]}, since:{s:week}, away:{s:[[week,week]]} = weeks it was switched off, nudge:false = no reminder when a window is closing, levels:false = no message when a level changes, sound:false, frozen:[week] = weeks no level can fall, have:'dbh'}. Reminder: rem-key {type:'remind',for,time:'08:30',days:'1234567',off}, where for is s, c or h-id. key is the same for the first one and for-something for more. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
    S holds them all, with a copy in localStorage; dirty = ids not yet saved on the server. */
 let S = LS.get('bw-s') || {},
   dirty = new Set(LS.get('bw-d') || []),
@@ -115,6 +115,7 @@ const okW = (s) =>
   okT = (s) => s?.type == 'check' && typeof s.h == 'string' && isD(s.date),
   okF = (s) => s?.type == 'fav' && typeof s.plan == 'string',
   okB = (s) => s?.type == 'weight' && isD(s.date) && okN(s.kg, 500),
+  okE = (s) => s?.type == 'intake' && isD(s.date) && okN(s.kcal, 30000),
   okI = (s) =>
     s?.type == 'profile' &&
     (!s.name || typeof s.name == 'string') &&
@@ -131,6 +132,7 @@ const okW = (s) =>
     (+s.amount > 0 || Array.isArray(s.done)),
   ok = (s) =>
     okB(s) ||
+    okE(s) ||
     okI(s) ||
     okS(s) ||
     okR(s) ||
@@ -624,7 +626,13 @@ const face = (el) => {
   el.innerHTML = pic ? `<img src="${pic}" alt="">` : esc([...myName()][0].toUpperCase());
 };
 const plus = (n) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(r2(n))}`;
-let allKg = false;
+const intake = () =>
+  Object.values(S)
+    .filter(okE)
+    .sort((a, b) => b.date.localeCompare(a.date));
+let allKg = false,
+  allEat = false;
+const FEW = 3;
 function profile() {
   const l = weights();
   face($('setava'));
@@ -633,13 +641,19 @@ function profile() {
   $('mename').placeholder = myName();
   $('kgin').value = S[now() + '-kg']?.kg || '';
   $('kglog').innerHTML = l
-    .slice(0, allKg ? 400 : 4)
+    .slice(0, allKg ? 400 : FEW)
     .map(
       (w, i) =>
         `<li><span>${fmt(w.date)}: ${w.kg} kg${l[i + 1] ? ` <small>${plus(w.kg - l[i + 1].kg)}</small>` : ''}</span><button data-d="${w.date}">Remove</button></li>`,
     )
     .join('');
-  $('kgmore').hidden = allKg || l.length < 5;
+  $('kgmore').hidden = allKg || l.length <= FEW;
+  const meals = intake();
+  $('eatlog').innerHTML = meals
+    .slice(0, allEat ? 400 : FEW)
+    .map((x) => `<li><span>${fmt(x.date)}: ${x.kcal} kcal</span><button data-d="${x.date}">Remove</button></li>`)
+    .join('');
+  $('eatmore').hidden = allEat || meals.length <= FEW;
 }
 const setProfile = (x) => {
   put('profile', { ...S.profile, type: 'profile', ...x });
@@ -671,6 +685,37 @@ $('kglog').onclick = (e) => {
 };
 $('kgmore').onclick = () => {
   allKg = true;
+  profile();
+};
+/* Calories eaten: added meal by meal, or typed as the total of the day */
+function eat(add) {
+  const n = Math.round(num($('eatin').value)),
+    id = now() + '-kcal',
+    kcal = (add ? S[id]?.kcal || 0 : 0) + n;
+  if (!n || kcal > 30000) {
+    $('eatmsg').textContent = n ? 'The total for a day can be up to 30000 kcal.' : 'Enter the calories first.';
+    return;
+  }
+  put(id, { type: 'intake', date: now(), kcal });
+  profile();
+  $('eatin').value = '';
+  $('eatin').blur();
+  $('eatmsg').textContent = `Saved. Total today: ${kcal} kcal.`;
+}
+$('eatform').onsubmit = (e) => {
+  e.preventDefault();
+  eat(true);
+};
+$('eatset').onclick = () => eat(false);
+$('eatlog').onclick = (e) => {
+  const d = e.target.dataset.d;
+  if (!d) return;
+  put(d + '-kcal', null);
+  $('eatmsg').textContent = '';
+  profile();
+};
+$('eatmore').onclick = () => {
+  allEat = true;
   profile();
 };
 $('menopic').onclick = () => setProfile({ pic: '' });
@@ -709,24 +754,30 @@ $('mefile').onchange = async (e) => {
 function meBar() {
   face($('meava'));
   const d = now(),
-    td = walks().filter((w) => w.date == d),
-    sum = (k) => r2(td.reduce((n, w) => n + (+w[k] || 0), 0)),
+    burnt = Math.round(walks().reduce((n, w) => n + (w.date == d ? +w.kcal || 0 : 0), 0)),
+    eaten = S[d + '-kcal']?.kcal,
     [w, w2] = weights(),
-    daily = habits().filter((h) => goalH(h, mon(d)) == 7),
-    lv = [...['s', 'c'].filter(on), ...habits()].reduce((n, t) => n + rank(t).lv, 0),
+    all = [...['s', 'c'].filter(on), ...habits()],
+    isDaily = (t) => !!t.id && goalH(t, mon(d)) == 7,
+    daily = all.filter(isDaily),
+    weekly = all.filter((t) => !isDaily(t)),
+    reached = weekly.filter((t) => {
+      const l = wks(t).at(-1);
+      return l.lv >= l.goal;
+    }),
     stats = [
       w && [
         w.date == d ? 'Weight' : `Weight, ${fmt(w.date)}`,
         `${w.kg} kg`,
         w2 && w2.kg != w.kg ? plus(w.kg - w2.kg) : '',
       ],
-      sum('kcal') && ['Calories', `${Math.round(sum('kcal'))} kcal`],
-      sum('km') && ['Distance', `${sum('km')} km`],
-      sum('min') && ['Cardio', `${sum('min')} min`],
+      eaten && ['Calorie intake', `${eaten} kcal`],
+      burnt && ['Calories lost', `${burnt} kcal`],
       daily.length && ['Daily goals', `${daily.filter((h) => S[cid(h, d)]).length}/${daily.length}`],
+      weekly.length && ['Weekly goals', `${reached.length}/${weekly.length}`],
     ].filter(Boolean);
   $('mewho').textContent = myName();
-  $('melv').textContent = `Total level ${lv}`;
+  $('melv').textContent = `Total level ${all.reduce((n, t) => n + rank(t).lv, 0)}`;
   $('mestats').hidden = !stats.length;
   $('mestats').innerHTML = stats
     .map(([k, v, x]) => `<span><small>${k}</small><b>${v}${x ? ` <i>${x}</i>` : ''}</b></span>`)

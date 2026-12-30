@@ -1794,11 +1794,13 @@ dialog.big {
   gap: 10px;
   margin-top: 14px;
 }
-.inl label {
+.inl label,
+.eat label {
   flex: 1;
   font-weight: 600;
 }
-.inl input {
+.inl input,
+.eat input {
   display: block;
   width: 100%;
   height: 46px;
@@ -1819,12 +1821,14 @@ dialog.big {
   margin: 0;
   padding-block: 0;
 }
-#kglog {
+#kglog,
+#eatlog {
   list-style: none;
   margin: 8px 0 0;
   padding: 0;
 }
-#kglog li {
+#kglog li,
+#eatlog li {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1851,6 +1855,22 @@ dialog.big {
   font-size: 20px;
 }
 #wtx button,
-#kglog button {
+#kglog button,
+#eatlog button {
   flex: none;
+}
+#kgmore,
+#eatmore {
+  margin-top: 10px;
+}
+.eat {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.eat .row {
+  margin-top: 10px;
+}
+.cols .eat .go {
+  margin: 0;
 }

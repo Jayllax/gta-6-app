@@ -102,6 +102,7 @@
                   <li>
                     <b>Level:</b> every goal has one. A completed week raises it by one, a missed week lowers it by one.
                   </li>
+                  <li><b>Total level:</b> the levels of all goals added together.</li>
                   <li>
                     <b>Completion window:</b> the time left. One day for daily goals, Monday to Sunday for weekly goals.
                   </li>
@@ -330,6 +331,22 @@
                 <p class="lead" id="memsg" role="status"></p>
                 <ul id="kglog"></ul>
                 <button id="kgmore" hidden>Show all</button>
+                <form id="eatform" class="eat">
+                  <label
+                    >Calorie intake today, kcal<input
+                      id="eatin"
+                      inputmode="numeric"
+                      maxlength="5"
+                      autocomplete="off"
+                      placeholder="–"
+                  /></label>
+                  <div class="row">
+                    <button class="go">Add to today</button><button type="button" id="eatset">Set as total</button>
+                  </div>
+                </form>
+                <p class="lead" id="eatmsg" role="status"></p>
+                <ul id="eatlog"></ul>
+                <button id="eatmore" hidden>Show all</button>
               </div>
               <div class="card box">
                 <h3>Features</h3>
