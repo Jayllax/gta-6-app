@@ -1684,15 +1684,6 @@ dialog.big {
   text-align: center;
   padding: 0 2px;
 }
-.km input {
-  width: 90px;
-  height: 44px;
-  text-align: center;
-  font-size: 16px;
-  border: 1px solid #7d6f87;
-  border-radius: 10px;
-  background: var(--bg);
-}
 #acts .more {
   border-style: dashed;
   background: none;
@@ -1711,4 +1702,155 @@ dialog.big {
 }
 #wtx button {
   background: none;
+}
+
+/* Profile: the bar on the overview and the card in Settings */
+#mebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  width: 100%;
+  margin-bottom: 20px;
+  padding: 12px 14px;
+  border: 0;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  font-weight: 400;
+}
+.ava {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--s), var(--c));
+  color: #1a0e14;
+  font-size: 24px;
+  font-weight: 800;
+}
+.ava img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mewho {
+  flex: 1 1 120px;
+}
+.mewho b,
+.mewho small,
+.mestats small,
+.mestats b {
+  display: block;
+}
+.mewho b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+#mebar small {
+  color: var(--soft);
+  font-size: 13px;
+}
+.mestats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.mestats b {
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.mestats i {
+  color: var(--soft);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 400;
+}
+.mepic {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+}
+.mepic .ava {
+  width: 72px;
+  height: 72px;
+  font-size: 32px;
+}
+.mepic .row {
+  margin: 0;
+}
+.inl {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+.inl label {
+  flex: 1;
+  font-weight: 600;
+}
+.inl input {
+  display: block;
+  width: 100%;
+  height: 46px;
+  margin-top: 4px;
+  padding: 0 12px;
+  font-size: 16px;
+  border: 1px solid #7d6f87;
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.inl button,
+.cols .inl .go {
+  flex: none;
+  min-width: 80px;
+  height: 46px;
+  min-height: 0;
+  margin: 0;
+  padding-block: 0;
+}
+#kglog {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+#kglog li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+#kglog small {
+  color: var(--soft);
+}
+/* Distance and calories, side by side */
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.walk .two label {
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+}
+.walk .two input {
+  width: 100%;
+  height: 52px;
+  font-size: 20px;
+}
+#wtx button,
+#kglog button {
+  flex: none;
 }

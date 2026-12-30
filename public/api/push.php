@@ -88,7 +88,7 @@ function forgetDevices(string $id, ?string $login = null): void
     }
     $push->subs->{$id} = $login ? array_values(array_filter($push->subs->{$id}, fn($d) => $d->login !== $login)) : [];
     if (!$push->subs->{$id}) {
-        unset($push->subs->{$id}, $push->sent->{$id});
+        unset($push->subs->{$id}, $push->sent->{$id}, $push->levels->{$id});
     }
     writeData('push', $push);
 }

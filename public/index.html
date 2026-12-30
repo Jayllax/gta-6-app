@@ -3,26 +3,26 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <title>Get Those Abs 6</title>
+    <title>Level Up Life</title>
     <meta name="robots" content="noindex,nofollow" />
     <meta name="theme-color" content="#0f0b13" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Abs 6" />
+    <meta name="apple-mobile-web-app-title" content="Level Up Life" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"
     />
     <meta name="referrer" content="no-referrer" />
-    <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="icon" href="icons/icon-192.png" />
-    <link rel="apple-touch-icon" href="icons/icon-180.png" />
+    <link rel="manifest" href="manifest.webmanifest?v=2" />
+    <link rel="icon" href="icons/icon-192.png?v=2" />
+    <link rel="apple-touch-icon" href="icons/icon-180.png?v=2" />
     <link rel="stylesheet" href="css/style.css" />
   </head>
   <body>
     <div id="gate" hidden>
       <form id="gform" class="card">
-        <img src="icons/icon-192.png" alt="" width="72" height="72" />
+        <img src="icons/icon-192.png?v=2" alt="" width="72" height="72" />
         <h1 id="gt">Log in</h1>
         <p class="lead" id="gp"></p>
         <label id="gnw"
@@ -44,6 +44,11 @@
     <div id="app" hidden>
       <main>
         <div id="v-home">
+          <button class="card" id="mebar" aria-label="Profile">
+            <span class="ava" id="meava"></span>
+            <span class="mewho"><b id="mewho"></b><small id="melv"></small></span>
+            <span class="mestats" id="mestats"></span>
+          </button>
           <div class="head">
             <h1>This week</h1>
             <button id="gear" aria-label="Settings">
@@ -207,11 +212,24 @@
               <label>Minutes <input id="wmin" inputmode="numeric" maxlength="3" value="30" autocomplete="off" /></label
               ><button class="go" id="wlog">Log 30 min</button>
             </div>
+            <div class="card walk">
+              <h2>Distance and calories</h2>
+              <p class="lead" id="wmt"></p>
+              <div class="two">
+                <label
+                  >Distance, km<input
+                    id="wkm"
+                    inputmode="decimal"
+                    maxlength="6"
+                    autocomplete="off"
+                    placeholder="–" /></label
+                ><label
+                  >Calories, kcal<input id="wkcal" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="–"
+                /></label>
+              </div>
+              <button class="go" id="wplus" hidden></button>
+            </div>
           </div>
-          <label class="line km"
-            >Distance in km, if you like
-            <input id="wkm" inputmode="decimal" maxlength="5" autocomplete="off" placeholder="–"
-          /></label>
           <div class="card box" id="wtoday" hidden>
             <h3>Today</h3>
             <ul id="wtx"></ul>
@@ -287,6 +305,167 @@
           <h1>Settings</h1>
           <div class="cols">
             <div>
+              <div class="card box" id="prof">
+                <h3>Profile</h3>
+                <div class="mepic">
+                  <span class="ava" id="setava"></span>
+                  <div class="row">
+                    <label class="btn">Choose picture<input type="file" id="mefile" accept="image/*" /></label
+                    ><button id="menopic" hidden>Remove</button>
+                  </div>
+                </div>
+                <form id="meform" class="inl">
+                  <label>Name<input id="mename" maxlength="30" autocomplete="off" /></label><button>Save</button>
+                </form>
+                <form id="kgform" class="inl">
+                  <label
+                    >Weight today, kg<input
+                      id="kgin"
+                      inputmode="decimal"
+                      maxlength="6"
+                      autocomplete="off"
+                      placeholder="–" /></label
+                  ><button class="go">Log weight</button>
+                </form>
+                <p class="lead" id="memsg" role="status"></p>
+                <ul id="kglog"></ul>
+                <button id="kgmore" hidden>Show all</button>
+              </div>
+              <div class="card box">
+                <h3>Features</h3>
+                <p class="lead">
+                  Strength and cardio can be turned off to use the app for custom goals and reminders only. Nothing is
+                  deleted, and levels are paused while a feature is off.
+                </p>
+                <label class="chk"
+                  ><input type="checkbox" id="us" /><span>Strength goal, workouts and exercises</span></label
+                ><label class="chk"><input type="checkbox" id="uc" /><span>Cardio goal</span></label>
+                <label class="line" id="gsw"
+                  >Strength goal per week
+                  <select id="gs">
+                    <option>1</option>
+                    <option>2</option>
+                    <option>3</option>
+                    <option>4</option>
+                    <option>5</option>
+                    <option>6</option>
+                    <option>7</option>
+                  </select></label
+                ><label class="line" id="gcw"
+                  >Cardio goal per week
+                  <select id="gc">
+                    <option>1</option>
+                    <option>2</option>
+                    <option>3</option>
+                    <option>4</option>
+                    <option>5</option>
+                    <option>6</option>
+                    <option>7</option>
+                  </select></label
+                >
+                <p class="note">Changes apply from this week. Earlier weeks stay the same.</p>
+                <label class="chk"
+                  ><input type="checkbox" id="snd" /><span
+                    >Sounds<small>When a goal is done or a level goes up.</small></span
+                  ></label
+                >
+              </div>
+              <div class="card box">
+                <h3>Reminders</h3>
+                <p class="lead" id="remt"></p>
+                <div class="row">
+                  <button class="go" id="ron" hidden>Turn on notifications</button
+                  ><button id="rtest" hidden>Send a test</button><button id="roff" hidden>Turn off</button>
+                </div>
+                <p class="lead" id="rmsg" role="status"></p>
+                <div id="rtimer" hidden>
+                  <p class="lead" id="rtimer1"></p>
+                  <input id="rurl" class="search" readonly aria-label="Address for the timer" />
+                </div>
+                <label class="chk" id="rnudgew"
+                  ><input type="checkbox" id="rnudge" /><span
+                    >Completion window closing<small
+                      >For unfinished goals: daily goals at 18:00, weekly goals on Saturday at 10:00.</small
+                    ></span
+                  ></label
+                >
+                <label class="chk" id="rlevelw"
+                  ><input type="checkbox" id="rlevel" /><span
+                    >Level changes<small
+                      >When a level goes up, and on Monday at 09:00 if a level went down.</small
+                    ></span
+                  ></label
+                >
+                <div id="rlist"></div>
+                <p class="note">
+                  Reminders are skipped once the goal is done for the day. Goal names are visible on a locked screen.
+                  Delivery can be delayed or fail, so do not rely on reminders alone for anything critical, such as
+                  medicine.
+                </p>
+              </div>
+            </div>
+            <div>
+              <div class="card box" data-need="s">
+                <h3>Equipment</h3>
+                <p class="lead">Used for random workouts and to show matching plans and exercises.</p>
+                <div id="tools"></div>
+              </div>
+              <div class="card box" id="wcard">
+                <h3>Training weights</h3>
+                <p class="lead">Sets the weights that can be picked in workouts.</p>
+                <form id="wform">
+                  <label class="chk"
+                    ><input type="radio" name="kind" value="plates" /><span>Plates for dumbbells or a bar</span></label
+                  ><label class="chk"
+                    ><input type="radio" name="kind" value="fixed" /><span>Dumbbells with a fixed weight</span></label
+                  >
+                  <div id="wp">
+                    <p class="f">Plates in total</p>
+                    <div id="wplates"></div>
+                    <button type="button" id="wadd">Add another plate</button
+                    ><label class="line"
+                      >Plates that fit on each side
+                      <select id="wmax">
+                        <option>1</option>
+                        <option>2</option>
+                        <option>3</option>
+                        <option>4</option>
+                        <option>5</option>
+                        <option>6</option>
+                      </select></label
+                    >
+                  </div>
+                  <div id="wf" hidden>
+                    <label class="f"
+                      >Weights in kg, with a space between<input
+                        id="wfixed"
+                        maxlength="200"
+                        inputmode="text"
+                        autocomplete="off"
+                        placeholder="2 3 5 7.5"
+                    /></label>
+                  </div>
+                  <button class="go">Save weights</button>
+                  <p class="lead" id="wmsg" role="status"></p>
+                </form>
+              </div>
+              <div class="card box" id="speople" hidden>
+                <h3>People</h3>
+                <p class="lead">
+                  Accounts cannot see each other’s data, and neither can the owner. The data is stored on the server, so
+                  treat those files as private.
+                </p>
+                <ul id="plist"></ul>
+                <div id="iw" hidden>
+                  <label class="f">Invite link<input id="ilink" readonly /></label>
+                  <div class="row">
+                    <button id="icopy" class="go">Copy link</button><button id="ioff">Turn off</button>
+                  </div>
+                  <p class="lead" id="itext"></p>
+                </div>
+                <button id="inew" style="margin-top: 12px">Make an invite link</button>
+                <p class="lead" id="imsg" role="status"></p>
+              </div>
               <div class="card box">
                 <h3 id="sname"></h3>
                 <p class="lead" id="stext"></p>
@@ -348,134 +527,11 @@
                 <p class="note"><a href="privacy.html">Privacy and safety</a></p>
               </div>
             </div>
-            <div>
-              <div class="card box">
-                <h3>Features</h3>
-                <p class="lead">
-                  Strength and cardio can be turned off to use the app for custom goals and reminders only. Nothing is
-                  deleted, and levels are paused while a feature is off.
-                </p>
-                <label class="chk"
-                  ><input type="checkbox" id="us" /><span>Strength goal, workouts and exercises</span></label
-                ><label class="chk"><input type="checkbox" id="uc" /><span>Cardio goal</span></label>
-                <label class="line" id="gsw"
-                  >Strength goal per week
-                  <select id="gs">
-                    <option>1</option>
-                    <option>2</option>
-                    <option>3</option>
-                    <option>4</option>
-                    <option>5</option>
-                    <option>6</option>
-                    <option>7</option>
-                  </select></label
-                ><label class="line" id="gcw"
-                  >Cardio goal per week
-                  <select id="gc">
-                    <option>1</option>
-                    <option>2</option>
-                    <option>3</option>
-                    <option>4</option>
-                    <option>5</option>
-                    <option>6</option>
-                    <option>7</option>
-                  </select></label
-                >
-                <p class="note">Changes apply from this week. Earlier weeks stay the same.</p>
-              </div>
-              <div class="card box">
-                <h3>Reminders</h3>
-                <p class="lead" id="remt"></p>
-                <div class="row">
-                  <button class="go" id="ron" hidden>Turn on notifications</button
-                  ><button id="rtest" hidden>Send a test</button><button id="roff" hidden>Turn off</button>
-                </div>
-                <p class="lead" id="rmsg" role="status"></p>
-                <div id="rtimer" hidden>
-                  <p class="lead" id="rtimer1"></p>
-                  <input id="rurl" class="search" readonly aria-label="Address for the timer" />
-                </div>
-                <label class="chk" id="rnudgew"
-                  ><input type="checkbox" id="rnudge" /><span
-                    >Completion window closing<small
-                      >For unfinished goals: daily goals at 18:00, weekly goals on Saturday at 10:00.</small
-                    ></span
-                  ></label
-                >
-                <div id="rlist"></div>
-                <p class="note">
-                  Reminders are skipped once the goal is done for the day. Goal names are visible on a locked screen.
-                  Delivery can be delayed or fail, so do not rely on reminders alone for anything critical, such as
-                  medicine.
-                </p>
-              </div>
-              <div class="card box" data-need="s">
-                <h3>Equipment</h3>
-                <p class="lead">Used for random workouts and to show matching plans and exercises.</p>
-                <div id="tools"></div>
-              </div>
-              <div class="card box" id="wcard">
-                <h3>Weights</h3>
-                <p class="lead">Sets the weights that can be picked in workouts.</p>
-                <form id="wform">
-                  <label class="chk"
-                    ><input type="radio" name="kind" value="plates" /><span>Plates for dumbbells or a bar</span></label
-                  ><label class="chk"
-                    ><input type="radio" name="kind" value="fixed" /><span>Dumbbells with a fixed weight</span></label
-                  >
-                  <div id="wp">
-                    <p class="f">Plates in total</p>
-                    <div id="wplates"></div>
-                    <button type="button" id="wadd">Add another plate</button
-                    ><label class="line"
-                      >Plates that fit on each side
-                      <select id="wmax">
-                        <option>1</option>
-                        <option>2</option>
-                        <option>3</option>
-                        <option>4</option>
-                        <option>5</option>
-                        <option>6</option>
-                      </select></label
-                    >
-                  </div>
-                  <div id="wf" hidden>
-                    <label class="f"
-                      >Weights in kg, with a space between<input
-                        id="wfixed"
-                        maxlength="200"
-                        inputmode="text"
-                        autocomplete="off"
-                        placeholder="2 3 5 7.5"
-                    /></label>
-                  </div>
-                  <button class="go">Save weights</button>
-                  <p class="lead" id="wmsg" role="status"></p>
-                </form>
-              </div>
-              <div class="card box" id="speople" hidden>
-                <h3>People</h3>
-                <p class="lead">
-                  Accounts cannot see each other’s data, and neither can the owner. The data is stored on the server, so
-                  treat those files as private.
-                </p>
-                <ul id="plist"></ul>
-                <div id="iw" hidden>
-                  <label class="f">Invite link<input id="ilink" readonly /></label>
-                  <div class="row">
-                    <button id="icopy" class="go">Copy link</button><button id="ioff">Turn off</button>
-                  </div>
-                  <p class="lead" id="itext"></p>
-                </div>
-                <button id="inew" style="margin-top: 12px">Make an invite link</button>
-                <p class="lead" id="imsg" role="status"></p>
-              </div>
-            </div>
           </div>
         </div>
       </main>
       <nav id="nav" aria-label="Views">
-        <p>Get Those Abs 6</p>
+        <p>Level Up Life</p>
         <div>
           <a href="#home"
             ><svg><use href="icons/icons.svg#i-h" /></svg>Levels</a

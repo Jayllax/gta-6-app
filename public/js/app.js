@@ -50,7 +50,7 @@ let uid = RAW.get('bw-uid') || '',
 const mine = (k, u = uid) => (u ? k + ':' + u : k),
   LS = { get: (k) => RAW.get(mine(k)), set: (k, v) => RAW.set(mine(k), v) };
 
-/* Records, one document each. Strength: date-day. Cardio: one per activity and day. Walk: date-walk {type:'walk',date,min,km}. Others: date-c-activity {type:'cardio',act,name,date,min,km}. Own goal: habit-id {type:'habit',id,name,goal,goals:[[week,goal]],icon,color,carry,created,steps:{total,step,unit} or {list:[{id,name}]}}, ticked per day in date-h-id {type:'check',h,date,time}. A goal with steps that is only partly done that day: date-p-id {type:'part',h,date,amount} or {...,done:[step id]}. When the day is full, that becomes a tick. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. Workouts since plans came along also keep {name, lv, ex}, so changing a plan never changes history. Own plan: plan-own-id {type:'plan',id,name,lv,ex}. Saved (bookmarked) plan: fav-planid {type:'fav',plan}. settings can also hold {off, goals:{s:[[week,goal]],c:[...]}, since:{s:week}, away:{s:[[week,week]]} = weeks it was switched off, nudge:false = no reminder when a window is closing, frozen:[week] = weeks no level can fall, have:'dbh'}. Reminder: rem-key {type:'remind',for,time:'08:30',days:'1234567',off}, where for is s, c or h-id. key is the same for the first one and for-something for more. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
+/* Records, one document each. Strength: date-day. Cardio: one per activity and day. Walk: date-walk {type:'walk',date,min,km,kcal}. Others: date-c-activity {type:'cardio',act,name,date,min,km,kcal}. Body weight: date-kg {type:'weight',date,kg}. profile {type:'profile',name,pic}, where pic is a small square JPEG as a data address. Own goal: habit-id {type:'habit',id,name,goal,goals:[[week,goal]],icon,color,carry,created,steps:{total,step,unit} or {list:[{id,name}]}}, ticked per day in date-h-id {type:'check',h,date,time}. A goal with steps that is only partly done that day: date-p-id {type:'part',h,date,amount} or {...,done:[step id]}. When the day is full, that becomes a tick. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. Workouts since plans came along also keep {name, lv, ex}, so changing a plan never changes history. Own plan: plan-own-id {type:'plan',id,name,lv,ex}. Saved (bookmarked) plan: fav-planid {type:'fav',plan}. settings can also hold {off, goals:{s:[[week,goal]],c:[...]}, since:{s:week}, away:{s:[[week,week]]} = weeks it was switched off, nudge:false = no reminder when a window is closing, levels:false = no message when a level changes, sound:false, frozen:[week] = weeks no level can fall, have:'dbh'}. Reminder: rem-key {type:'remind',for,time:'08:30',days:'1234567',off}, where for is s, c or h-id. key is the same for the first one and for-something for more. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
    S holds them all, with a copy in localStorage; dirty = ids not yet saved on the server. */
 let S = LS.get('bw-s') || {},
   dirty = new Set(LS.get('bw-d') || []),
@@ -114,6 +114,11 @@ const okW = (s) =>
     isD(s.created),
   okT = (s) => s?.type == 'check' && typeof s.h == 'string' && isD(s.date),
   okF = (s) => s?.type == 'fav' && typeof s.plan == 'string',
+  okB = (s) => s?.type == 'weight' && isD(s.date) && okN(s.kg, 500),
+  okI = (s) =>
+    s?.type == 'profile' &&
+    (!s.name || typeof s.name == 'string') &&
+    (!s.pic || /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s.pic)),
   okR = (s) =>
     s?.type == 'remind' &&
     /^(s|c|h-[a-z0-9]+)$/.test(s.for) &&
@@ -124,7 +129,19 @@ const okW = (s) =>
     typeof s.h == 'string' &&
     typeof s.date == 'string' &&
     (+s.amount > 0 || Array.isArray(s.done)),
-  ok = (s) => okS(s) || okR(s) || okQ(s) || okW(s) || okC(s) || okH(s) || okT(s) || okG(s) || okP(s) || okF(s);
+  ok = (s) =>
+    okB(s) ||
+    okI(s) ||
+    okS(s) ||
+    okR(s) ||
+    okQ(s) ||
+    okW(s) ||
+    okC(s) ||
+    okH(s) ||
+    okT(s) ||
+    okG(s) ||
+    okP(s) ||
+    okF(s);
 /* Fills in what a plan leaves out: [id, sets, reps?, rest?] -> [id, sets, reps, note, rest] */
 const REST = { cardio: 30, stretch: 10, core: 45, chest: 90, back: 90, legs: 90 };
 const restOf = (k) => (BIG.includes(k) ? 120 : REST[E[k][5].g] || 60);
@@ -445,6 +462,7 @@ function settings() {
   $('sacc').hidden = $('out').hidden = uid == 'demo';
   $('sleave').hidden = me.admin;
   $('speople').hidden = demo || !me.admin;
+  profile();
   gearForm();
   prefs();
   reminders();
@@ -577,6 +595,7 @@ $('tools').onchange = () =>
 function prefs() {
   $('us').checked = on('s');
   $('uc').checked = on('c');
+  $('snd').checked = sound();
   $('gsw').hidden = !on('s');
   $('gcw').hidden = !on('c');
   $('gs').value = goalAt('s', mon(now()));
@@ -589,6 +608,130 @@ function prefs() {
   $('wcard').hidden = !on('s') || !/[db]/.test(have());
 }
 $('wremind').onclick = () => use({ s: false, c: false });
+$('snd').onchange = (e) => {
+  put('settings', { ...S.settings, type: 'settings', sound: e.target.checked });
+  bling();
+};
+
+/* Profile: name, picture and body weight. The picture is made small on the device before it is saved. */
+const weights = () =>
+  Object.values(S)
+    .filter(okB)
+    .sort((a, b) => b.date.localeCompare(a.date));
+const myName = () => S.profile?.name || (uid == 'demo' ? '' : me.name) || 'Profile';
+const face = (el) => {
+  const pic = S.profile?.pic;
+  el.innerHTML = pic ? `<img src="${pic}" alt="">` : esc([...myName()][0].toUpperCase());
+};
+const plus = (n) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(r2(n))}`;
+let allKg = false;
+function profile() {
+  const l = weights();
+  face($('setava'));
+  $('menopic').hidden = !S.profile?.pic;
+  $('mename').value = S.profile?.name || '';
+  $('mename').placeholder = myName();
+  $('kgin').value = S[now() + '-kg']?.kg || '';
+  $('kglog').innerHTML = l
+    .slice(0, allKg ? 400 : 4)
+    .map(
+      (w, i) =>
+        `<li><span>${fmt(w.date)}: ${w.kg} kg${l[i + 1] ? ` <small>${plus(w.kg - l[i + 1].kg)}</small>` : ''}</span><button data-d="${w.date}">Remove</button></li>`,
+    )
+    .join('');
+  $('kgmore').hidden = allKg || l.length < 5;
+}
+const setProfile = (x) => {
+  put('profile', { ...S.profile, type: 'profile', ...x });
+  profile();
+};
+$('mebar').onclick = () => go('settings');
+$('meform').onsubmit = (e) => {
+  e.preventDefault();
+  setProfile({ name: $('mename').value.trim() });
+  $('memsg').textContent = 'Name saved.';
+};
+$('kgform').onsubmit = (e) => {
+  e.preventDefault();
+  const kg = r2(num($('kgin').value));
+  if (!(kg >= 20 && kg <= 500)) {
+    $('memsg').textContent = 'Enter a weight between 20 and 500 kg.';
+    return;
+  }
+  put(now() + '-kg', { type: 'weight', date: now(), kg });
+  profile();
+  $('kgin').blur();
+  $('memsg').textContent = 'Weight logged.';
+};
+$('kglog').onclick = (e) => {
+  const d = e.target.dataset.d;
+  if (!d) return;
+  put(d + '-kg', null);
+  profile();
+};
+$('kgmore').onclick = () => {
+  allKg = true;
+  profile();
+};
+$('menopic').onclick = () => setProfile({ pic: '' });
+$('mefile').onchange = async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const r = new FileReader(),
+      img = new Image();
+    await new Promise((yes, no) => {
+      r.onload = yes;
+      r.onerror = no;
+      r.readAsDataURL(f);
+    });
+    img.src = r.result;
+    await img.decode();
+    const c = document.createElement('canvas'),
+      n = Math.min(img.naturalWidth, img.naturalHeight);
+    c.width = c.height = 256;
+    const x = c.getContext('2d');
+    x.fillStyle = '#1c1622';
+    x.fillRect(0, 0, 256, 256);
+    x.drawImage(img, (img.naturalWidth - n) / 2, (img.naturalHeight - n) / 2, n, n, 0, 0, 256, 256);
+    let pic,
+      q = 0.85;
+    do pic = c.toDataURL('image/jpeg', q);
+    while (pic.length > 30000 && (q -= 0.1) > 0.1);
+    setProfile({ pic });
+    $('memsg').textContent = 'Picture saved.';
+  } catch {
+    $('memsg').textContent = 'That file could not be opened as a picture.';
+  }
+};
+/* The bar at the top of the overview. Only what has been logged is shown. */
+function meBar() {
+  face($('meava'));
+  const d = now(),
+    td = walks().filter((w) => w.date == d),
+    sum = (k) => r2(td.reduce((n, w) => n + (+w[k] || 0), 0)),
+    [w, w2] = weights(),
+    daily = habits().filter((h) => goalH(h, mon(d)) == 7),
+    lv = [...['s', 'c'].filter(on), ...habits()].reduce((n, t) => n + rank(t).lv, 0),
+    stats = [
+      w && [
+        w.date == d ? 'Weight' : `Weight, ${fmt(w.date)}`,
+        `${w.kg} kg`,
+        w2 && w2.kg != w.kg ? plus(w.kg - w2.kg) : '',
+      ],
+      sum('kcal') && ['Calories', `${Math.round(sum('kcal'))} kcal`],
+      sum('km') && ['Distance', `${sum('km')} km`],
+      sum('min') && ['Cardio', `${sum('min')} min`],
+      daily.length && ['Daily goals', `${daily.filter((h) => S[cid(h, d)]).length}/${daily.length}`],
+    ].filter(Boolean);
+  $('mewho').textContent = myName();
+  $('melv').textContent = `Total level ${lv}`;
+  $('mestats').hidden = !stats.length;
+  $('mestats').innerHTML = stats
+    .map(([k, v, x]) => `<span><small>${k}</small><b>${v}${x ? ` <i>${x}</i>` : ''}</b></span>`)
+    .join('');
+}
 
 /* Reminders. The server sends them, so the app does not have to be open. push = what the server knows about this device. */
 let push = { on: false, ran: null },
@@ -771,8 +914,9 @@ function reminders() {
   $('remt').textContent = stop || `Notifications are ${push.on ? 'on' : 'off'} for this device.`;
   $('ron').hidden = !!stop || push.on;
   $('roff').hidden = $('rtest').hidden = !!stop || !push.on;
-  $('rlist').hidden = $('rnudgew').hidden = uid == 'demo';
+  $('rlist').hidden = $('rnudgew').hidden = $('rlevelw').hidden = uid == 'demo';
   $('rnudge').checked = S.settings?.nudge !== false;
+  $('rlevel').checked = S.settings?.levels !== false;
   remRows($('rlist'), remItems());
   // The timer on the server
   const late = online && !!push.key && (push.ran === null || push.ran > 3600);
@@ -790,9 +934,11 @@ function reminders() {
       : '';
 }
 $('rnudge').onchange = (e) => put('settings', { ...S.settings, type: 'settings', nudge: e.target.checked });
+$('rlevel').onchange = (e) => put('settings', { ...S.settings, type: 'settings', levels: e.target.checked });
 $('rurl').onclick = () => $('rurl').select();
 if (canPush)
   navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data == 'bling') bling();
     if (e.data == 'home' && opened) go('home');
   });
 
@@ -1101,7 +1247,11 @@ function levelUp(t, before) {
     name = h ? esc(h.name) : NAME[t];
   if (l.n <= before) return;
   const up = before < l.base && l.n >= l.base,
-    title = up ? (r.open ? `${name}: level ${r.max} unlocked` : `${name} level ${r.lv}!`) : `${name} ${l.lv}/${l.goal}`,
+    title = up
+      ? r.open
+        ? `${name}: level ${r.max} unlocked 🏆`
+        : `${name} level ${r.lv}! 💪`
+      : `${name} ${l.lv}/${l.goal} ${l.lv >= l.goal ? '🎉' : '🔥'}`,
     text = up
       ? r.open
         ? `Levels up to ${r.max} are now available.`
@@ -1113,6 +1263,7 @@ function levelUp(t, before) {
         : l.lv >= l.goal
           ? 'Goal complete for this week.'
           : `${l.goal - l.lv} more this week`;
+  bling(up);
   clearTimeout(levelUp.t);
   $('live').innerHTML =
     `<div id="up" style="--a:${h ? hcol(h) : CV[t]}"><svg viewBox="0 0 24 24"><use href="icons/icons.svg#i-${h ? hico(h) : t}"/></svg><span><b>${title}</b>${text}</span></div>`;
@@ -1192,6 +1343,7 @@ const doNext = (h) => {
   x ? stepTick(h, x.id) : q ? stepDay(h, 1) : tickDay(h, now());
 };
 function home() {
+  meBar();
   $('welcome').hidden = !!(S.gear || S.settings || past().length || walks().length || habits().length);
   const L = level(),
     d = now(),
@@ -1300,7 +1452,7 @@ function lastWeek() {
   $('lastl').innerHTML = x
     .map(
       ({ t, r }) =>
-        `<li style="--a:${t.id ? hcol(t) : CV[t]}"><b>${t.id ? esc(t.name) : NAME[t]}</b> ${r.open ? `kept level ${r.lv} and unlocked level ${r.max}` : `${r.d > 0 ? 'went up' : 'fell'} to level ${r.lv}`}</li>`,
+        `<li style="--a:${t.id ? hcol(t) : CV[t]}"><b>${t.id ? esc(t.name) : NAME[t]}</b> ${r.open ? `kept level ${r.lv} and unlocked level ${r.max} 🏆` : `${r.d > 0 ? 'went up' : 'fell'} to level ${r.lv} ${r.d > 0 ? '💪' : '😟'}`}</li>`,
     )
     .join('');
 }
@@ -2292,10 +2444,7 @@ function rest(s, label = 'Rest', then = null) {
   after = then;
   $('rlabel').textContent = label;
   clearInterval(tick);
-  try {
-    ac = ac || new AudioContext();
-    ac.resume();
-  } catch {}
+  audio();
   until = Date.now() + s * 1000;
   $('rest').hidden = false;
   tick = setInterval(clock, 250);
@@ -2305,6 +2454,53 @@ function stop() {
   clearInterval(tick);
   clearTimeout(tick);
   $('rest').hidden = true;
+}
+/* Sound is made here, not played from a file. 'ambient' follows the phone's silent switch and leaves music playing. */
+function audio() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'ambient';
+    ac = ac || new AudioContext();
+    if (ac.state != 'running') ac.resume();
+  } catch {}
+  return ac;
+}
+const sound = () => S.settings?.sound !== false;
+/* A phone only allows sound after a tap, so the first tap gets it ready */
+addEventListener('click', () => sound() && audio(), true);
+/* A short, bright chime: two notes for a goal, a rising run for a new level */
+function bling(big) {
+  if (!sound() || !audio()) return;
+  try {
+    const t0 = ac.currentTime + 0.02;
+    (big
+      ? [
+          [0, 784],
+          [0.09, 1047],
+          [0.18, 1319],
+          [0.3, 2093],
+        ]
+      : [
+          [0, 1175],
+          [0.1, 1760],
+        ]
+    ).forEach(([t, f]) =>
+      [
+        [1, 0.16],
+        [2, 0.05],
+        [3.01, 0.02],
+      ].forEach(([m, v]) => {
+        const o = ac.createOscillator(),
+          g = ac.createGain();
+        o.frequency.value = f * m;
+        g.gain.setValueAtTime(0.0001, t0 + t);
+        g.gain.exponentialRampToValueAtTime(v, t0 + t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + t + 0.8 / m);
+        o.connect(g).connect(ac.destination);
+        o.start(t0 + t);
+        o.stop(t0 + t + 0.85);
+      }),
+    );
+  } catch {}
 }
 function beep() {
   try {
@@ -2331,11 +2527,11 @@ let ws = LS.get('bw-w') || 0,
 if (!CARDIO[act]) act = 'walk';
 const MAXMIN = 720;
 const aname = (w) => (w.type == 'walk' ? CARDIO.walk : w.name || CARDIO[w.act] || 'Cardio');
-/* "Run, 30 min, 5 km (6:00 per km)" */
+/* "Run, 30 min, 5 km (6:00 per km), 320 kcal" */
 const atext = (w) => {
   const km = +w.km || 0,
     pace = km && ['run', 'walk'].includes(w.act || 'walk') ? ` (${mmss(Math.round((w.min * 60) / km))} per km)` : '';
-  return `${aname(w)}, ${+w.min} min${km ? `, ${km} km${pace}` : ''}`;
+  return `${aname(w)}, ${+w.min} min${km ? `, ${km} km${pace}` : ''}${+w.kcal ? `, ${+w.kcal} kcal` : ''}`;
 };
 const startedMin = () => Math.min(MAXMIN, Math.max(1, Math.round((Date.now() - ws) / 60000)));
 function wclock() {
@@ -2345,11 +2541,22 @@ function wclock() {
 }
 setInterval(wclock, 1000);
 const actId = (d) => d + (act == 'walk' ? '-walk' : '-c-' + act);
+/* What is typed under distance and calories, added to what was logged earlier that day */
+const typed = (old) => {
+  const km = Math.min(num($('wkm').value), 500),
+    kcal = Math.min(Math.round(num($('wkcal').value)), 10000);
+  return {
+    ...(km || old?.km ? { km: r2((old?.km || 0) + km) } : {}),
+    ...(kcal || old?.kcal ? { kcal: (old?.kcal || 0) + kcal } : {}),
+  };
+};
+const untype = () => {
+  $('wkm').value = $('wkcal').value = '';
+};
 function log(m) {
   const d = now(),
     id = actId(d),
     b = level().c.n,
-    km = num($('wkm').value),
     old = S[id],
     name = act == 'other' ? $('wname').value.trim().slice(0, 30) || old?.name || '' : '';
   put(id, {
@@ -2357,9 +2564,9 @@ function log(m) {
     ...(name ? { name } : {}),
     date: d,
     min: Math.min(MAXMIN, (old?.min || 0) + m),
-    ...(km || old?.km ? { km: r2((old?.km || 0) + Math.min(km, 500)) } : {}),
+    ...typed(old),
   });
-  $('wkm').value = '';
+  untype();
   levelUp('c', b);
 }
 function cardio() {
@@ -2385,6 +2592,12 @@ function cardio() {
   $('wx').hidden = !ws;
   if (ws) wclock();
   else $('wt').textContent = '0:00';
+  const have1 = S[actId(now())];
+  $('wmt').textContent = have1
+    ? 'Optional. Saved with the next time logged, or added to what is logged today.'
+    : 'Optional. Fill in first, and it is saved together with the time.';
+  $('wplus').hidden = !have1;
+  if (have1) $('wplus').textContent = `Add to today’s ${aname(have1).toLowerCase()}`;
   $('wtoday').hidden = !td.length;
   $('wtx').innerHTML = td
     .map(([id, w]) => `<li><span>${esc(atext(w))}</span><button data-id="${esc(id)}">Remove</button></li>`)
@@ -2445,6 +2658,15 @@ $('wmin').oninput = () => {
   ml();
 };
 $('wlog').onclick = () => log(mv());
+$('wplus').onclick = () => {
+  const id = actId(now()),
+    old = S[id];
+  if (!old) return;
+  if (!num($('wkm').value) && !num($('wkcal').value)) return say('Enter a distance or calories first.');
+  put(id, { ...old, ...typed(old) });
+  untype();
+  say(`Saved: ${atext(S[id])}`);
+};
 $('wtx').onclick = (e) => {
   const b = e.target.closest('button');
   if (b) put(b.dataset.id, null);

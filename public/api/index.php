@@ -364,7 +364,8 @@ if ($action === 'load' || $action === 'save') {
             unset($store->docs->{$key});
             continue;
         }
-        if (!is_object($doc) || strlen((string) json_encode($doc)) > 10_000) {
+        // The profile holds a small picture
+        if (!is_object($doc) || strlen((string) json_encode($doc)) > ($key === 'profile' ? 40_000 : 10_000)) {
             fail('Bad record.', 422);
         }
         // If another device saved a newer version, keep that one
@@ -418,7 +419,7 @@ if (in_array($action, ['pushinfo', 'pushon', 'pushoff', 'pushtest'], true)) {
             fail('Wait a few seconds and try again.', 429);
         }
         $found->tested = time();
-        $job = pushJob($push, $found, ['title' => 'Test notification', 'body' => 'Reminders work on this device.', 'tag' => 'test']);
+        $job = pushJob($push, $found, ['title' => '🔔 Test notification', 'body' => 'Notifications work on this device. 🎉', 'tag' => 'test']);
         writeData('push', $push);
         flock($lock, LOCK_UN);
         $status = sendAll([$job])[0];

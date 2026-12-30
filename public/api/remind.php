@@ -15,6 +15,16 @@ const CLOSING = [
     'closing-day'  => ['time' => '18:00', 'days' => '1234567'],
     'closing-week' => ['time' => '10:00', 'days' => '6'],
 ];
+/* One for each goal icon in the app (ICOG in js/data.js) */
+const EMOJI = [
+    'pill' => '💊', 'cup' => '🥤', 'drop' => '💧', 'heart' => '❤️', 'bolt' => '⚡', 'eye' => '👁️', 'moon' => '🌙',
+    'bed' => '🛏️', 'tooth' => '🦷', 'scale' => '⚖️', 's' => '🏋️', 'c' => '👟', 'flame' => '🔥', 'clock' => '⏰',
+    'target' => '🎯', 'bike' => '🚲', 'waves' => '🌊', 'yoga' => '🧘', 'ball' => '⚽', 'golf' => '⛳', 'hook' => '🎣',
+    'palm' => '🌴', 'apple' => '🍎', 'fork' => '🍽️', 'fish' => '🐟', 'leaf' => '🌿', 'book' => '📖', 'star' => '⭐',
+    'check' => '✅', 'sun' => '☀️', 'music' => '🎵', 'coin' => '💰', 'phone' => '📱', 'house' => '🏠',
+];
+const LEVEL_STEP = 10;      // Levels that open at a time, as STEP in js/app.js
+const FALL_TIME  = '09:00'; // On Monday, about the week that is over
 
 ini_set('display_errors', '0');
 ignore_user_abort(true);
@@ -24,6 +34,22 @@ header('Cache-Control: no-store');
 function done(): never
 {
     exit('OK');
+}
+
+/** The emoji of a goal: s, c or h-id */
+function emoji(string $for, object $docs): string
+{
+    $icon = str_starts_with($for, 'h-') ? ($docs->{'habit-' . substr($for, 2)}->icon ?? '') : $for;
+    return EMOJI[is_string($icon) ? $icon : ''] ?? '⭐';
+}
+
+/** The goal a workout or some cardio counts towards: s, c or nothing */
+function countsFor(object $doc): string
+{
+    if (isset($doc->sets)) {
+        return ($doc->done ?? false) ? (string) ($doc->lv ?? 's') : '';
+    }
+    return in_array($doc->type ?? '', ['walk', 'cardio'], true) ? 'c' : '';
 }
 
 /** How a goal is going on a day: {name, count, goal, need, today, part, order}, or null if it is gone or switched off. */
@@ -66,9 +92,7 @@ function progress(string $for, object $docs, DateTimeImmutable $day): ?object
             if (!in_array($date, $week, true)) {
                 continue;
             }
-            $gives = isset($doc->sets) ? (($doc->done ?? false) ? ($doc->lv ?? 's') : '')
-                : (in_array($doc->type ?? '', ['walk', 'cardio'], true) ? 'c' : '');
-            if ($gives === $for) {
+            if (countsFor($doc) === $for) {
                 $days[$date] = $date;
             }
         }
@@ -101,10 +125,11 @@ function messageFor(object $reminder, object $docs, DateTimeImmutable $day): ?ar
     if (!$p || $p->today || $p->count >= $p->goal) {
         return null;
     }
-    $title = ['s' => 'Strength reminder', 'c' => 'Cardio reminder'][$reminder->for] ?? $p->name;
+    $title = emoji($reminder->for, $docs) . ' ' . (['s' => 'Time for strength', 'c' => 'Time for cardio'][$reminder->for] ?? $p->name);
     $what  = ['s' => 'workouts ', 'c' => 'cardio days '][$reminder->for] ?? '';
     $text  = $p->part ?: ($p->goal === 7 && !$what ? 'Not done yet today.' : "$p->count of $p->goal {$what}done this week.");
-    return ['title' => $title, 'body' => $text, 'tag' => "$reminder->for-" . ($reminder->time ?? '')];
+    $cheer = $p->goal !== 7 && $p->count === $p->goal - 1 ? 'One more to go! 🎉' : ($p->count ? 'Keep it going! 🔥' : 'You’ve got this! 💪');
+    return ['title' => $title, 'body' => "$text $cheer", 'tag' => "$reminder->for-" . ($reminder->time ?? '')];
 }
 
 /** One message about every completion window that is closing, for daily or weekly goals, or null. */
@@ -128,6 +153,7 @@ function closingMessage(bool $daily, object $docs, DateTimeImmutable $day): ?arr
     foreach (array_unique(array_filter($keys)) as $key) {
         $p = progress((string) $key, $docs, $day);
         if ($p && ($p->goal === 7) === $daily && !($daily ? $p->today : $p->count >= $p->need)) {
+            $p->emoji = emoji((string) $key, $docs);
             $open[] = $p;
         }
     }
@@ -136,12 +162,143 @@ function closingMessage(bool $daily, object $docs, DateTimeImmutable $day): ?arr
     }
     usort($open, fn($a, $b) => $a->order <=> $b->order);
     $list = implode(', ', array_map(fn($p) => $daily ? $p->name : "$p->name $p->count/$p->need", $open));
-    $end  = $daily ? 'The window closes at midnight.' : 'The window closes Sunday at midnight.';
+    $end  = ($daily ? 'The window closes at midnight.' : 'The window closes Sunday at midnight.') . ' There is still time! 💪';
     return [
-        'title' => count($open) === 1 ? $open[0]->name . ': window closing' : count($open) . ' windows closing',
+        'title' => count($open) === 1 ? "⏳ {$open[0]->emoji} {$open[0]->name}: window closing" : '⏳ ' . count($open) . ' windows closing',
         'body'  => (count($open) === 1 && $daily ? ($open[0]->part ? $open[0]->part . ' ' : '') : "$list. ") . $end,
         'tag'   => $daily ? 'closing-day' : 'closing-week',
     ];
+}
+
+/**
+ * Every week of a goal until a day, as [monday => {lv, max, d, open}]. The same rules as climb() in js/app.js:
+ * a week with the goal reached gives a level at once, a missed one takes one away when the week is over.
+ * @return array<string, object>
+ */
+function levels(string $for, object $docs, DateTimeImmutable $day): array
+{
+    $settings = $docs->settings ?? new stdClass();
+    $habit    = str_starts_with($for, 'h-') ? ($docs->{'habit-' . substr($for, 2)} ?? null) : null;
+    $days     = []; // [date => true] for the days that count
+    if ($habit) {
+        $first = (string) ($habit->created ?? '');
+        $goals = $habit->goals ?? [];
+    } else {
+        foreach ($docs as $doc) {
+            if (is_object($doc) && is_string($doc->date ?? null) && countsFor($doc) === $for) {
+                $days[$doc->date] = true;
+            }
+        }
+        $first = $days ? min(array_keys($days)) : '';
+        $goals = $settings->goals->{$for} ?? [];
+    }
+    if (!preg_match('/^20\d\d-\d\d-\d\d$/D', $first)) {
+        return [];
+    }
+    $now   = $day->setTime(12, 0)->modify('monday this week');
+    $begin = $day->setDate(...array_map('intval', explode('-', $first)))->setTime(12, 0);
+    $short = $habit ? 8 - (int) $begin->format('N') : 7; // The week it was made is shorter
+    $week  = min($begin->modify('monday this week'), $now);
+    $lv    = 0;
+    $max   = LEVEL_STEP;
+    $out   = [];
+    for ($i = 0; $week <= $now && $i < 1000; $i++, $week = $week->modify('+7 days')) {
+        $w    = $week->format('Y-m-d');
+        $goal = $habit ? (int) ($habit->goal ?? 7) : 3;
+        foreach ($goals as [$from, $number]) {
+            if ($from <= $w) {
+                $goal = (int) $number;
+            }
+        }
+        $goal = $i ? $goal : min($goal, $short);
+        $n    = 0;
+        for ($k = 0; $k < 7; $k++) {
+            $date = $week->modify("+$k days")->format('Y-m-d');
+            $n   += (int) ($habit ? isset($docs->{"$date-$for"}) : isset($days[$date]));
+        }
+        $away = in_array($w, (array) ($settings->frozen ?? []), true);
+        foreach ($habit ? [] : ($settings->away->{$for} ?? []) as [$a, $b]) {
+            $away = $away || ($a <= $w && $w <= $b);
+        }
+        $d    = 0;
+        $open = false;
+        if ($n >= $goal) {
+            if ($lv < $max) {
+                $d = 1;
+            } else {
+                $open = true;
+                $max += LEVEL_STEP;
+            }
+        } elseif ($week < $now && !$away && $lv) {
+            $d = -1;
+        }
+        $lv     += $d;
+        $out[$w] = (object) ['lv' => $lv, 'max' => $max, 'd' => $d, 'open' => $open];
+    }
+    return $out;
+}
+
+/**
+ * Messages about levels that went up or down. $seen remembers what has been told, as {since, last, up: {goal: week}, down: week}.
+ * The first time, and after a break, nothing is sent about what is already there.
+ */
+function levelNews(object $docs, object $seen, DateTimeImmutable $day): array
+{
+    $now   = $day->getTimestamp();
+    $week  = $day->modify('monday this week')->format('Y-m-d');
+    $past  = $day->modify('monday this week')->modify('-7 days')->format('Y-m-d');
+    $quiet = ($seen->last ?? 0) < $now - 86400;
+    if ($quiet) {
+        $seen->since = $week;
+        $seen->up    = new stdClass();
+        $seen->down  = '';
+    }
+    $seen->last = $now;
+    $wanted     = $docs->settings->levels ?? true;
+    $keys       = [];
+    foreach (['s' => 'Strength', 'c' => 'Cardio'] as $for => $name) {
+        if (!($docs->settings->off->{$for} ?? false)) {
+            $keys[$for] = $name;
+        }
+    }
+    foreach ($docs as $doc) {
+        if (($doc->type ?? '') === 'habit') {
+            $keys["h-$doc->id"] = (string) $doc->name;
+        }
+    }
+    $news  = [];
+    $fell  = [];
+    $tellFall = $day->format('N') <= 2 && $day->format('H:i') >= FALL_TIME && $seen->since <= $past && $seen->down < $past;
+    foreach ($keys as $for => $name) {
+        $all = levels($for, $docs, $day);
+        // Last week too, for a goal reached just before midnight on Sunday
+        foreach ([$past, $week] as $w) {
+            $x = $all[$w] ?? null;
+            if (!$x || $w < $seen->since || ($seen->up->{$for} ?? '') >= $w || !($x->d > 0 || $x->open)) {
+                continue;
+            }
+            $seen->up->{$for} = $w;
+            if (!$quiet && $wanted) {
+                $news[] = $x->open
+                    ? ['title' => "🏆 $name: level $x->max unlocked", 'body' => "Levels up to $x->max are now open. Amazing work! 🎉", 'tag' => "level-$for"]
+                    : ['title' => '💪 Level up!', 'body' => emoji($for, $docs) . " $name is now level $x->lv. Great work, keep it going! 🔥", 'tag' => "level-$for"];
+            }
+        }
+        if ($tellFall && ($all[$past]->d ?? 0) < 0) {
+            $fell[] = "$name is now level {$all[$past]->lv}";
+        }
+    }
+    if ($tellFall) {
+        $seen->down = $past;
+        if ($fell && $wanted) {
+            $news[] = [
+                'title' => count($fell) === 1 ? '😟 Level down' : '😟 ' . count($fell) . ' levels down',
+                'body'  => implode(', ', $fell) . '. A new week has started, and it can be won back! 💪',
+                'tag'   => 'level-down',
+            ];
+        }
+    }
+    return $news;
 }
 
 /** When the reminder should last have gone off for this device, as [time, day], or null. */
@@ -182,6 +339,17 @@ foreach ($push->subs as $id => $devices) {
     foreach ($sent as $mark => $time) {
         if ($time < $now - 2 * 86400) {
             unset($sent->{$mark});
+        }
+    }
+    if ($docs) {
+        $push->levels ??= new stdClass();
+        $push->levels->{$id} ??= new stdClass();
+        $day = (new DateTimeImmutable("@$now"))->setTimezone(new DateTimeZone($devices[0]->tz));
+        foreach (levelNews($docs, $push->levels->{$id}, $day) as $message) {
+            foreach ($devices as $device) {
+                $jobs[]  = pushJob($push, $device, $message);
+                $marks[] = [$id, $message['tag'], $device->endpoint];
+            }
         }
     }
     $reminders = [];
