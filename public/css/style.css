@@ -1926,3 +1926,167 @@ dialog.big {
     flex: 1 1 auto;
   }
 }
+
+/* Achievements */
+.defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.bdgs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 12px;
+}
+#ball h2,
+#bnext h2 {
+  margin: 28px 0 12px;
+}
+#ball h2 small {
+  margin-left: 10px;
+  color: var(--soft);
+  font-size: 16px;
+  font-weight: 600;
+}
+.bsum {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.bsum .prog {
+  flex: 1;
+}
+.bsum b {
+  font-size: 20px;
+  font-weight: 800;
+}
+.bdg {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 12px 14px;
+  text-align: center;
+}
+.bdg h3 {
+  margin: 10px 0 0;
+  font-size: 17px;
+  line-height: 1.25;
+}
+.bdg p {
+  margin: 4px 0 12px;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.bdg > small,
+.bdg .prog {
+  margin-top: auto;
+}
+.bdg > small {
+  font-weight: 700;
+  color: var(--a);
+}
+.prog small {
+  color: var(--soft);
+}
+.bdg .prog {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.prog > i {
+  display: block;
+  flex: 1;
+  height: 8px;
+  margin: 7px 0;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.prog > i > i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--t, var(--a));
+}
+.t1 {
+  --t: #c9804f;
+}
+.t2 {
+  --t: #9c95b3;
+}
+.t3 {
+  --t: #dd9f22;
+}
+.t4 {
+  --t: linear-gradient(90deg, #ff9db4, #b79bff, #4fd3a6);
+}
+.medal {
+  flex: none;
+  display: block;
+  width: 84px;
+}
+.bsum .medal {
+  width: 92px;
+}
+.medal:not(.got) {
+  opacity: 0.5;
+}
+.medal .tail {
+  stroke-width: 2;
+  filter: brightness(0.78);
+}
+.medal .plate {
+  fill: #1c1622;
+}
+.medal .shine {
+  fill: #fff;
+  opacity: 0.2;
+}
+.medal.m1 {
+  color: #f3b98d;
+}
+.medal.m2 {
+  color: #f1eef8;
+}
+.medal.m3 {
+  color: #ffdd75;
+}
+.medal.m4 {
+  color: #d3f7ea;
+}
+#up.ub {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  font-weight: 400;
+}
+#up.ub .medal {
+  width: 58px;
+}
+#up.ub .medal.got {
+  animation: pop 0.6s 0.25s ease-out backwards;
+}
+@keyframes pop {
+  from {
+    transform: scale(0.2) rotate(-40deg);
+  }
+  60% {
+    transform: scale(1.15) rotate(6deg);
+  }
+}
+.rows {
+  list-style: none;
+  margin: 10px 0 14px;
+  padding: 0;
+}
+.rows li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.rows small {
+  display: block;
+  color: var(--soft);
+}

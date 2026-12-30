@@ -13,6 +13,7 @@ Plain HTML, CSS and JavaScript, with a small PHP file that handles accounts and 
 | `public/css/style.css` | All styling. Colours are at the top. |
 | `public/js/data.js` | Exercises, ready-made plans, random workouts, icons and colours. Edit this to change the content. |
 | `public/js/app.js` | How the app works |
+| `public/js/badges.js` | The achievements and how the badges look. Edit this to add more. |
 | `public/js/store.js` | Talks to the server |
 | `public/js/i18n.js` | Languages, and the colours for the light look |
 | `public/js/da.js` | All Danish texts |

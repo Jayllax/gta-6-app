@@ -1,4 +1,5 @@
 import { tr, tx, dec, LANG, LOC, look, setLook, deep } from './i18n.js';
+import { BADGES, medal } from './badges.js';
 import { G, TOOLS, CARDIO, PLANS, FOCUS, BIG, GEAR, LIGHT, COL, COLG, ICOG, ICO, INAME, QI, QC } from './data.js';
 import { Store } from './store.js';
 
@@ -51,7 +52,7 @@ let uid = RAW.get('bw-uid') || '',
 const mine = (k, u = uid) => (u ? k + ':' + u : k),
   LS = { get: (k) => RAW.get(mine(k)), set: (k, v) => RAW.set(mine(k), v) };
 
-/* Records, one document each. Strength: date-day. Cardio: one per activity and day. Walk: date-walk {type:'walk',date,min,km,kcal}. Others: date-c-activity {type:'cardio',act,name,date,min,km,kcal}. Body weight: date-kg {type:'weight',date,kg}. Calories eaten that day: date-kcal {type:'intake',date,kcal}. profile {type:'profile',name,pic}, where pic is a small square JPEG as a data address. Own goal: habit-id {type:'habit',id,name,goal,goals:[[week,goal]],icon,color,carry,created,steps:{total,step,unit} or {list:[{id,name}]}}, ticked per day in date-h-id {type:'check',h,date,time}. A goal with steps that is only partly done that day: date-p-id {type:'part',h,date,amount} or {...,done:[step id]}. When the day is full, that becomes a tick. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. Workouts since plans came along also keep {name, lv, ex}, so changing a plan never changes history. Own plan: plan-own-id {type:'plan',id,name,lv,ex}. Saved (bookmarked) plan: fav-planid {type:'fav',plan}. settings can also hold {off, goals:{s:[[week,goal]],c:[...]}, since:{s:week}, away:{s:[[week,week]]} = weeks it was switched off, nudge:false = no reminder when a window is closing, levels:false = no message when a level changes, sound:false, frozen:[week] = weeks no level can fall, have:'dbh'}. Reminder: rem-key {type:'remind',for,time:'08:30',days:'1234567',off}, where for is s, c or h-id. key is the same for the first one and for-something for more. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
+/* Records, one document each. Strength: date-day. Cardio: one per activity and day. Walk: date-walk {type:'walk',date,min,km,kcal}. Others: date-c-activity {type:'cardio',act,name,date,min,km,kcal}. Body weight: date-kg {type:'weight',date,kg}. Unlocked achievements: badges {type:'badges',got:{id:date}}. Calories eaten that day: date-kcal {type:'intake',date,kcal}. profile {type:'profile',name,pic}, where pic is a small square JPEG as a data address. Own goal: habit-id {type:'habit',id,name,goal,goals:[[week,goal]],icon,color,carry,created,steps:{total,step,unit} or {list:[{id,name}]}}, ticked per day in date-h-id {type:'check',h,date,time}. A goal with steps that is only partly done that day: date-p-id {type:'part',h,date,amount} or {...,done:[step id]}. When the day is full, that becomes a tick. settings {type:'settings',fresh:{s,c}} = week from which carried levels were cleared. Workouts since plans came along also keep {name, lv, ex}, so changing a plan never changes history. Own plan: plan-own-id {type:'plan',id,name,lv,ex}. Saved (bookmarked) plan: fav-planid {type:'fav',plan}. settings can also hold {off, goals:{s:[[week,goal]],c:[...]}, since:{s:week}, away:{s:[[week,week]]} = weeks it was switched off, nudge:false = no reminder when a window is closing, levels:false = no message when a level changes, sound:false, frozen:[week] = weeks no level can fall, have:'dbh'}. Reminder: rem-key {type:'remind',for,time:'08:30',days:'1234567',off}, where for is s, c or h-id. key is the same for the first one and for-something for more. gear {type:'gear',kind:'plates',plates:[[kg,count]],max} or {type:'gear',kind:'fixed',fixed:[kg]}.
    S holds them all, with a copy in localStorage; dirty = ids not yet saved on the server. */
 let S = LS.get('bw-s') || {},
   dirty = new Set(LS.get('bw-d') || []),
@@ -117,6 +118,7 @@ const okW = (s) =>
   okF = (s) => s?.type == 'fav' && typeof s.plan == 'string',
   okB = (s) => s?.type == 'weight' && isD(s.date) && okN(s.kg, 500),
   okE = (s) => s?.type == 'intake' && isD(s.date) && okN(s.kcal, 30000),
+  okA = (s) => s?.type == 'badges' && !!s.got && typeof s.got == 'object' && Object.values(s.got).every(isD),
   okI = (s) =>
     s?.type == 'profile' &&
     (!s.name || typeof s.name == 'string') &&
@@ -134,6 +136,7 @@ const okW = (s) =>
   ok = (s) =>
     okB(s) ||
     okE(s) ||
+    okA(s) ||
     okI(s) ||
     okS(s) ||
     okR(s) ||
@@ -839,7 +842,10 @@ function meBar() {
       weekly.length && [tr('Weekly goals'), `${reached.length}/${weekly.length}`],
     ].filter(Boolean);
   $('mewho').textContent = myName();
-  $('melv').textContent = tx`Total level ${all.reduce((n, t) => n + rank(t).lv, 0)}`;
+  const got = Object.keys(S.badges?.got || {}).length;
+  $('melv').textContent =
+    tx`Total level ${all.reduce((n, t) => n + rank(t).lv, 0)}` +
+    (got ? ` · ${got} ${tr(got == 1 ? 'achievement' : 'achievements')}` : '');
   $('mestats').hidden = !stats.length;
   $('mestats').innerHTML = stats
     .map(([k, v, x]) => `<span><small>${k}</small><b>${v}${x ? ` <i>${x}</i>` : ''}</b></span>`)
@@ -2858,7 +2864,155 @@ $('dlg').onclick = (e) => {
   if (e.target == $('dlg')) $('dlg').close();
 };
 
+/* Achievements. js/badges.js holds the list, this works out how far each one is. */
+function stats() {
+  const all = [...['s', 'c'].filter(on), ...habits()].map((t) => {
+      const ws = wks(t);
+      return [ws, climb(ws)];
+    }),
+    lvs = all.map(([, up]) => up.at(-1).lv),
+    many = Math.max(2, lvs.length),
+    by = {};
+  let top = 0,
+    row = 0,
+    back = 0;
+  for (const [ws, up] of all) {
+    let run = 0,
+      lost = false;
+    ws.forEach((x, i) => {
+      const full = x.n >= x.base;
+      if (full) run++;
+      else if (i < ws.length - 1 && !x.away) run = 0;
+      row = Math.max(row, run);
+      top = Math.max(top, up[i].lv);
+      if (up[i].d < 0) lost = true;
+      if (lost && up[i].d > 0) back = 1;
+      if (x.away) return;
+      by[x.w] = by[x.w] || [0, 0];
+      by[x.w][0] += full;
+      by[x.w][1]++;
+    });
+  }
+  const ok2 = ([n, of]) => of > 1 && n == of,
+    perfect = Object.values(by).filter(ok2).length,
+    [n, of] = by[mon(now())] || [0, 0],
+    done = past().filter((s) => s.done),
+    runs = walks();
+  return {
+    top,
+    row,
+    back,
+    perfect,
+    week: perfect ? [1, 1] : [n, Math.max(2, of)],
+    total: lvs.reduce((a, b) => a + b, 0),
+    all: (lv) => [lvs.filter((x) => x >= lv).length, many, lvs.reduce((a, b) => a + Math.min(b, lv), 0) / (lv * many)],
+    lifts: done.filter((s) => gives(s) == 's').length,
+    moves: new Set(done.flatMap((s) => Object.keys(s.sets).filter((k) => s.sets[k].some(Boolean)))).size,
+    cardio: runs.length + done.filter((s) => gives(s) == 'c').length,
+    kinds: new Set(runs.map((w) => w.act || 'walk')).size,
+    km: r2(runs.reduce((a, w) => a + (+w.km || 0), 0)),
+    goals: habits().length,
+    plans: own().length,
+    days: Object.values(S).filter(okT).length,
+  };
+}
+/* Every achievement that is shown: {group, id, tier, icon, name, text, v, of, part, got: date, '' or null}. Once unlocked, always unlocked. */
+function badges() {
+  const st = stats(),
+    had = S.badges?.got || {};
+  return BADGES.flatMap(([group, l]) =>
+    l
+      .filter(([id, , , , , , need]) => had[id] || !need || on(need))
+      .map(([id, tier, icon, name, text, f]) => {
+        const [v, of, part = v / of] = f(st);
+        return {
+          group,
+          id,
+          tier,
+          icon,
+          name: tr(name),
+          text: tr(text),
+          v,
+          of,
+          part,
+          got: had[id] || (v >= of ? '' : null),
+        };
+      }),
+  );
+}
+const has1 = (b) => b.got !== null;
+const badge = (b) =>
+  `<div class="card bdg ${has1(b) ? 'got' : ''}">${medal(b.tier, b.icon, has1(b))}<h3>${b.name}</h3><p>${b.text}</p>${
+    has1(b)
+      ? `<small>✓ ${b.got ? tx`Unlocked ${fmt(b.got)}` : tr('Unlocked')}</small>`
+      : `<div class="prog t${b.tier}"><i aria-hidden="true"><i style="width:${Math.min(100, b.part * 100)}%"></i></i><small>${dec(Math.min(b.v, b.of))}/${dec(b.of)}</small></div>`
+  }</div>`;
+function drawBadges() {
+  const all = badges(),
+    got = all.filter(has1),
+    last = got.filter((b) => b.got).sort((a, b) => b.got.localeCompare(a.got) || b.tier - a.tier)[0] || got.at(-1),
+    soon = all
+      .filter((b) => !has1(b) && b.part > 0)
+      .sort((a, b) => b.part - a.part)
+      .slice(0, 4);
+  $('bmed').innerHTML = medal(last?.tier || 1, last?.icon || 'trophy', !!last);
+  $('bnum').textContent = tx`${got.length} of ${all.length} unlocked`;
+  $('bbar').style.width = (got.length / all.length) * 100 + '%';
+  $('blast').textContent = last ? tx`Latest: ${last.name}` : tr('Complete a goal for one week to get started.');
+  $('bnext').hidden = !soon.length;
+  $('bsoon').innerHTML = soon.map(badge).join('');
+  $('ball').innerHTML = BADGES.map(([g]) => {
+    const l = all.filter((b) => b.group == g);
+    return l.length
+      ? `<h2 class="sub">${tr(g)}<small>${l.filter(has1).length}/${l.length}</small></h2><div class="bdgs">${l.map(badge).join('')}</div>`
+      : '';
+  }).join('');
+}
+/* Saves what has just been unlocked and tells about it, after any message about a level */
+let news = [];
+function unlock() {
+  if (!opened || (!loaded && uid != 'demo')) return;
+  const fresh = badges().filter((b) => b.got === '');
+  if (!fresh.length) return;
+  const got = { ...S.badges?.got };
+  fresh.forEach((b) => (got[b.id] = now()));
+  news.push(...fresh);
+  setTimeout(tell, 400);
+  put('badges', { type: 'badges', got });
+}
+function tell() {
+  if (!news.length) return;
+  if ($('up')) return setTimeout(tell, 500);
+  const l = news.sort((a, b) => b.tier - a.tier),
+    b = l[0];
+  news = [];
+  bling(true);
+  clearTimeout(levelUp.t);
+  $('live').innerHTML =
+    `<button id="up" class="ub">${medal(b.tier, b.icon, true)}<span><b>${l.length > 1 ? tx`${l.length} achievements unlocked!` : tr('Achievement unlocked!')}</b>${l
+      .map((x) => x.name)
+      .slice(0, 3)
+      .join(', ')}${l.length > 3 ? '…' : ''}</span></button>`;
+  $('up').onclick = () => {
+    $('live').innerHTML = '';
+    go('achievements');
+  };
+  levelUp.t = setTimeout(() => {
+    $('live').innerHTML = '';
+  }, 5500);
+}
+
 /* History */
+$('hback').onclick = () => go('settings');
+$('hall').onclick = () => go('history');
+/* Workouts and cardio, newest first */
+const logged = () =>
+  [
+    ...past().map((s) => ({ id: s.date + '-' + s.day, date: s.date, at: s.at, s })),
+    ...Object.entries(S)
+      .filter(([, w]) => okW(w))
+      .map(([id, w]) => ({ id, date: w.date, at: w.at, w })),
+  ].sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at);
 function hist() {
   const cols = [...['s', 'c'].filter(on), ...habits()].map((t) => {
     const ws = wks(t),
@@ -2880,12 +3034,7 @@ function hist() {
           .join('')}</div>`,
     )
     .join('');
-  const it = [
-    ...past().map((s) => ({ id: s.date + '-' + s.day, date: s.date, at: s.at, s })),
-    ...Object.entries(S)
-      .filter(([, w]) => okW(w))
-      .map(([id, w]) => ({ id, date: w.date, at: w.at, w })),
-  ].sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at);
+  const it = logged();
   $('logs').innerHTML = it.length
     ? it
         .map(
@@ -2933,11 +3082,17 @@ function draw() {
   cardio();
   if (view == 'goal') goalPage();
   if (view == 'history') hist();
+  if (view == 'achievements') drawBadges();
   if (view == 'settings') {
+    $('hrec').innerHTML = logged()
+      .slice(0, 3)
+      .map((x) => `<li><small>${fmt(x.date)}</small> ${esc(x.w ? atext(x.w) : sname(x.s))}</li>`)
+      .join('');
     gearForm();
     prefs();
     reminders();
   }
+  unlock();
 }
 /* Strength and cardio can be switched off in Settings, for example to use the app only for reminders */
 function useOnly() {
@@ -2945,7 +3100,7 @@ function useOnly() {
     x.hidden = !on(x.dataset.need);
   });
 }
-const V = ['home', 'workout', 'cardio', 'exercises', 'history', 'settings'];
+const V = ['home', 'workout', 'cardio', 'exercises', 'achievements', 'history', 'settings'];
 function go(v) {
   if (location.hash == '#' + v) route();
   else location.hash = v;
@@ -2969,7 +3124,7 @@ function route() {
   document
     .querySelectorAll('#nav a')
     .forEach((a) =>
-      a.hash == '#' + (view == 'goal' ? 'home' : view)
+      a.hash == '#' + ({ goal: 'home', history: 'settings' }[view] || view)
         ? a.setAttribute('aria-current', 'page')
         : a.removeAttribute('aria-current'),
     );

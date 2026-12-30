@@ -300,7 +300,43 @@
             </div>
           </div>
         </div>
+        <div id="v-achievements" hidden>
+          <h1>Achievements</h1>
+          <div class="card box bsum">
+            <span id="bmed"></span>
+            <div class="prog">
+              <b id="bnum"></b>
+              <i aria-hidden="true"><i id="bbar"></i></i>
+              <small id="blast"></small>
+            </div>
+          </div>
+          <div id="bnext" hidden>
+            <h2 class="sub">Next up</h2>
+            <div class="bdgs" id="bsoon"></div>
+          </div>
+          <div id="ball"></div>
+          <svg class="defs" aria-hidden="true">
+            <linearGradient id="m1" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#f3b98d" />
+              <stop offset="1" stop-color="#94502b" />
+            </linearGradient>
+            <linearGradient id="m2" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#f7f5fb" />
+              <stop offset="1" stop-color="#88829c" />
+            </linearGradient>
+            <linearGradient id="m3" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ffe794" />
+              <stop offset="1" stop-color="#c4820c" />
+            </linearGradient>
+            <linearGradient id="m4" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ff9db4" />
+              <stop offset="0.5" stop-color="#b79bff" />
+              <stop offset="1" stop-color="#7df0c8" />
+            </linearGradient>
+          </svg>
+        </div>
         <div id="v-history" hidden>
+          <div class="acts2"><button id="hback">‹ Settings</button></div>
           <h1>History</h1>
           <div class="card box">
             <h3>Goals and levels by week</h3>
@@ -472,6 +508,12 @@
                   <p class="lead" id="wmsg" role="status"></p>
                 </form>
               </div>
+              <div class="card box">
+                <h3>History</h3>
+                <p class="lead">Workouts, cardio and goals from earlier weeks.</p>
+                <ul class="rows" id="hrec"></ul>
+                <button id="hall">See history</button>
+              </div>
               <div class="card box" id="speople" hidden>
                 <h3>People</h3>
                 <p class="lead">
@@ -579,8 +621,8 @@
             ><svg><use href="icons/icons.svg#i-c" /></svg>Cardio</a
           ><a href="#exercises" data-need="s"
             ><svg><use href="icons/icons.svg#i-e" /></svg>Exercises</a
-          ><a href="#history"
-            ><svg><use href="icons/icons.svg#i-l" /></svg>History</a
+          ><a href="#achievements"
+            ><svg><use href="icons/icons.svg?v=3#i-trophy" /></svg>Achievements</a
           ><a href="#settings"
             ><svg><use href="icons/icons.svg?v=2#i-gear" /></svg>Settings</a
           >

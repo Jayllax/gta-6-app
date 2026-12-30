@@ -5,6 +5,7 @@ const SHELL = [
   'css/style.css',
   'js/app.js',
   'js/data.js',
+  'js/badges.js',
   'js/store.js',
   'js/look.js',
   'js/i18n.js',
