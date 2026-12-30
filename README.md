@@ -14,11 +14,15 @@ Plain HTML, CSS and JavaScript, with a small PHP file that handles accounts and 
 | `public/js/data.js` | Exercises, ready-made plans, random workouts, icons and colours. Edit this to change the content. |
 | `public/js/app.js` | How the app works |
 | `public/js/store.js` | Talks to the server |
+| `public/js/i18n.js` | Languages, and the colours for the light look |
+| `public/js/da.js` | All Danish texts |
+| `public/js/look.js` | Sets language and light or dark before the page is drawn |
 | `public/api/index.php` | Accounts, invites and saving. Limits are at the top. |
 | `public/api/files.php` | Reading and writing the files in `data`. Used by the other two. |
 | `public/api/push.php` | Encrypts and sends reminders |
+| `public/api/words.php` | The Danish texts of the notifications |
 | `public/api/remind.php` | Opened by a timer every few minutes. Sends the reminders that are due. |
-| `public/privacy.html` | What is saved and who can see it. Read it, and change it if you change the app. |
+| `public/privacy.html`, `privacy-da.html` | What is saved and who can see it. Read it, and change it if you change the app. |
 | `public/data/` | Accounts (hashed passwords) and training data. Created on the server and never committed. |
 | `public/sw.js` | Lets the app open without internet |
 
@@ -50,6 +54,7 @@ Open the site in Safari, tap Share, then **Add to Home Screen**, and leave **Ope
 
 Everything is in `public/js/data.js`, with an explanation at the top of each list.
 
+- **Danish:** add the same text with its Danish to `public/js/da.js`. Without it, the English text is shown.
 - **Exercise:** add a line to its group and put two pictures in `public/img/`, named `<id>-1.webp` and `<id>-2.webp` (460 × 400 pixels). Never change or remove an id that people may have used, because their history points to it.
 - **Plan:** add a line to `PLANS` with an id nobody else uses.
 

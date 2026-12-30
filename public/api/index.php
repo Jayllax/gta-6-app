@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/files.php';
 require __DIR__ . '/push.php';
+require __DIR__ . '/words.php';
 
 const COOKIE        = 'bench_login';
 const LOGIN_DAYS    = 180;
@@ -419,7 +420,8 @@ if (in_array($action, ['pushinfo', 'pushon', 'pushoff', 'pushtest'], true)) {
             fail('Wait a few seconds and try again.', 429);
         }
         $found->tested = time();
-        $job = pushJob($push, $found, ['title' => '🔔 Test notification', 'body' => 'Notifications work on this device. 🎉', 'tag' => 'test']);
+        useLanguage(readData("store-$me")->docs ?? null);
+        $job = pushJob($push, $found, ['title' => say('🔔 Test notification'), 'body' => say('Notifications work on this device. 🎉'), 'tag' => 'test']);
         writeData('push', $push);
         flock($lock, LOCK_UN);
         $status = sendAll([$job])[0];

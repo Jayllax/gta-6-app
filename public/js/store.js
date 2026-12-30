@@ -1,3 +1,5 @@
+import { trMsg } from './i18n.js';
+
 /* Talks to api/index.php. Every call returns JSON or throws an error with .status (0 = no server or no internet). */
 async function call(action, body = {}) {
   let res, data;
@@ -12,9 +14,9 @@ async function call(action, body = {}) {
     data = await res.json();
   } catch {
     // No internet, or the answer was not JSON (for example no PHP on this server)
-    throw Object.assign(new Error('No connection to the server.'), { status: 0 });
+    throw Object.assign(new Error(trMsg('No connection to the server.')), { status: 0 });
   }
-  if (!res.ok) throw Object.assign(new Error(data.error || 'Something went wrong.'), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(trMsg(data.error || 'Something went wrong.')), { status: res.status });
   return data;
 }
 

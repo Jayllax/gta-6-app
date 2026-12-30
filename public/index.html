@@ -14,6 +14,7 @@
       content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'"
     />
     <meta name="referrer" content="no-referrer" />
+    <script src="js/look.js"></script>
     <link rel="manifest" href="manifest.webmanifest?v=2" />
     <link rel="icon" href="icons/icon-192.png?v=2" />
     <link rel="apple-touch-icon" href="icons/icon-180.png?v=2" />
@@ -39,6 +40,10 @@
           <button type="button" id="gtry">Try it without an account</button>
         </div>
         <p class="note"><a href="privacy.html">Privacy and safety</a></p>
+        <div class="pick" id="glangs" role="group" aria-label="Language">
+          <button type="button" data-l="en" lang="en">English</button
+          ><button type="button" data-l="da" lang="da">Dansk</button>
+        </div>
       </form>
     </div>
     <div id="app" hidden>
@@ -482,6 +487,21 @@
                 </div>
                 <button id="inew" style="margin-top: 12px">Make an invite link</button>
                 <p class="lead" id="imsg" role="status"></p>
+              </div>
+              <div class="card box">
+                <h3>Appearance</h3>
+                <div class="pick" id="themes" role="group" aria-label="Appearance">
+                  <button data-v="dark">Dark</button><button data-v="light">Light</button>
+                </div>
+              </div>
+              <div class="card box">
+                <h3>Language</h3>
+                <div class="pick" id="langs" role="group" aria-label="Language">
+                  <button data-l="en" lang="en">English</button><button data-l="da" lang="da">Dansk</button>
+                </div>
+                <p class="note">
+                  Notifications use the same language. Names of custom goals and plans are not translated.
+                </p>
               </div>
               <div class="card box">
                 <h3 id="sname"></h3>

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/files.php';
 require __DIR__ . '/push.php';
+require __DIR__ . '/words.php';
 
 const LATE = 7200; // A reminder that is more than 2 hours late is skipped
 /* When three quarters of a completion window has passed: 18:00 for a day. For a week that is Saturday at 06:00, but 10:00 is kinder. */
@@ -77,9 +78,10 @@ function progress(string $for, object $docs, DateTimeImmutable $day): ?object
         if (isset($steps->list)) {
             $left = array_filter($steps->list, fn($x) => !in_array($x->id, (array) ($some->done ?? []), true));
             $all  = count($steps->list);
-            $part = $all - count($left) . " of $all " . ($all === 1 ? 'step' : 'steps') . ' done today.';
+            $part = $all - count($left);
+            $part = say($all === 1 ? '{0} of {1} step done today.' : '{0} of {1} steps done today.', $part, $all);
         } elseif (isset($steps->total)) {
-            $part = ($some->amount ?? 0) . " of $steps->total" . rtrim(' ' . ($steps->unit ?? '')) . ' so far today.';
+            $part = say('{0} of {1} so far today.', num($some->amount ?? 0), num($steps->total) . rtrim(' ' . ($steps->unit ?? '')));
         }
     } else {
         $settings = $docs->settings ?? null;
@@ -102,7 +104,7 @@ function progress(string $for, object $docs, DateTimeImmutable $day): ?object
                 $goal = (int) $number;
             }
         }
-        $name  = $for === 's' ? 'Strength' : 'Cardio';
+        $name  = say($for === 's' ? 'Strength' : 'Cardio');
         $order = $for === 's' ? -2 : -1;
         $need  = $goal;
         $part  = '';
@@ -125,10 +127,22 @@ function messageFor(object $reminder, object $docs, DateTimeImmutable $day): ?ar
     if (!$p || $p->today || $p->count >= $p->goal) {
         return null;
     }
-    $title = emoji($reminder->for, $docs) . ' ' . (['s' => 'Time for strength', 'c' => 'Time for cardio'][$reminder->for] ?? $p->name);
-    $what  = ['s' => 'workouts ', 'c' => 'cardio days '][$reminder->for] ?? '';
-    $text  = $p->part ?: ($p->goal === 7 && !$what ? 'Not done yet today.' : "$p->count of $p->goal {$what}done this week.");
-    $cheer = $p->goal !== 7 && $p->count === $p->goal - 1 ? 'One more to go! 🎉' : ($p->count ? 'Keep it going! 🔥' : 'You’ve got this! 💪');
+    $title = emoji($reminder->for, $docs) . ' ' . (match ($reminder->for) {
+        's' => say('Time for strength'),
+        'c' => say('Time for cardio'),
+        default => $p->name,
+    });
+    $text = $p->part ?: match (true) {
+        $reminder->for === 's' => say('{0} of {1} workouts done this week.', $p->count, $p->goal),
+        $reminder->for === 'c' => say('{0} of {1} cardio days done this week.', $p->count, $p->goal),
+        $p->goal === 7         => say('Not done yet today.'),
+        default                => say('{0} of {1} done this week.', $p->count, $p->goal),
+    };
+    $cheer = say(match (true) {
+        $p->goal !== 7 && $p->count === $p->goal - 1 => 'One more to go! 🎉',
+        $p->count > 0                                => 'Keep it going! 🔥',
+        default                                      => 'You’ve got this! 💪',
+    });
     return ['title' => $title, 'body' => "$text $cheer", 'tag' => "$reminder->for-" . ($reminder->time ?? '')];
 }
 
@@ -162,9 +176,9 @@ function closingMessage(bool $daily, object $docs, DateTimeImmutable $day): ?arr
     }
     usort($open, fn($a, $b) => $a->order <=> $b->order);
     $list = implode(', ', array_map(fn($p) => $daily ? $p->name : "$p->name $p->count/$p->need", $open));
-    $end  = ($daily ? 'The window closes at midnight.' : 'The window closes Sunday at midnight.') . ' There is still time! 💪';
+    $end  = say($daily ? 'The window closes at midnight.' : 'The window closes Sunday at midnight.') . ' ' . say('There is still time! 💪');
     return [
-        'title' => count($open) === 1 ? "⏳ {$open[0]->emoji} {$open[0]->name}: window closing" : '⏳ ' . count($open) . ' windows closing',
+        'title' => count($open) === 1 ? "⏳ {$open[0]->emoji} " . say('{0}: window closing', $open[0]->name) : '⏳ ' . say('{0} windows closing', count($open)),
         'body'  => (count($open) === 1 && $daily ? ($open[0]->part ? $open[0]->part . ' ' : '') : "$list. ") . $end,
         'tag'   => $daily ? 'closing-day' : 'closing-week',
     ];
@@ -258,7 +272,7 @@ function levelNews(object $docs, object $seen, DateTimeImmutable $day): array
     $keys       = [];
     foreach (['s' => 'Strength', 'c' => 'Cardio'] as $for => $name) {
         if (!($docs->settings->off->{$for} ?? false)) {
-            $keys[$for] = $name;
+            $keys[$for] = say($name);
         }
     }
     foreach ($docs as $doc) {
@@ -280,20 +294,20 @@ function levelNews(object $docs, object $seen, DateTimeImmutable $day): array
             $seen->up->{$for} = $w;
             if (!$quiet && $wanted) {
                 $news[] = $x->open
-                    ? ['title' => "🏆 $name: level $x->max unlocked", 'body' => "Levels up to $x->max are now open. Amazing work! 🎉", 'tag' => "level-$for"]
-                    : ['title' => '💪 Level up!', 'body' => emoji($for, $docs) . " $name is now level $x->lv. Great work, keep it going! 🔥", 'tag' => "level-$for"];
+                    ? ['title' => '🏆 ' . say('{0}: level {1} unlocked', $name, $x->max), 'body' => say('Levels up to {0} are now open. Amazing work! 🎉', $x->max), 'tag' => "level-$for"]
+                    : ['title' => say('💪 Level up!'), 'body' => emoji($for, $docs) . ' ' . say('{0} is now level {1}. Great work, keep it going! 🔥', $name, $x->lv), 'tag' => "level-$for"];
             }
         }
         if ($tellFall && ($all[$past]->d ?? 0) < 0) {
-            $fell[] = "$name is now level {$all[$past]->lv}";
+            $fell[] = say('{0} is now level {1}', $name, $all[$past]->lv);
         }
     }
     if ($tellFall) {
         $seen->down = $past;
         if ($fell && $wanted) {
             $news[] = [
-                'title' => count($fell) === 1 ? '😟 Level down' : '😟 ' . count($fell) . ' levels down',
-                'body'  => implode(', ', $fell) . '. A new week has started, and it can be won back! 💪',
+                'title' => '😟 ' . (count($fell) === 1 ? say('Level down') : say('{0} levels down', count($fell))),
+                'body'  => implode(', ', $fell) . '. ' . say('A new week has started, and it can be won back! 💪'),
                 'tag'   => 'level-down',
             ];
         }
@@ -335,6 +349,7 @@ foreach ($push->subs as $id => $devices) {
     $logins = array_map(fn($t) => $t->expires > $now ? $t->hash : '', $db->users->{$id}->tokens ?? []);
     $push->subs->{$id} = $devices = array_values(array_filter($devices, fn($d) => in_array($d->login, $logins, true)));
     $docs = $devices ? (readData("store-$id")->docs ?? null) : null;
+    useLanguage($docs);
     $sent = $push->sent->{$id} ?? new stdClass();
     foreach ($sent as $mark => $time) {
         if ($time < $now - 2 * 86400) {

@@ -4,7 +4,7 @@
   font-weight: 300 900;
   font-display: swap;
 }
-/* One dark look in every theme: night plum ground, coral = strength, mint = cardio */
+/* Dark: night plum ground, coral = strength, mint = cardio. Light uses deeper versions of the same colours. */
 :root {
   color-scheme: dark;
   --bg: #0f0b13;
@@ -12,9 +12,31 @@
   --line: #352c3d;
   --ink: #f7f2f6;
   --soft: #b9aebd;
+  --edge: #7d6f87; /* fields and round buttons */
+  --dim: #54475f;
+  --lift: #2a2132;
   --s: #f9a0b0;
   --c: #93e6c6;
+  --on: #1a0e14; /* text on a colour */
+  --warn: #ffd670;
+  --ice: #a9dcff;
   --a: var(--s);
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f5f1f7;
+  --card: #ffffff;
+  --line: #ddd3e2;
+  --ink: #1f1626;
+  --soft: #63566c;
+  --edge: #8a7c94;
+  --dim: #a99bb3;
+  --lift: #ffffff;
+  --s: #b9304f;
+  --c: #0b7452;
+  --on: #ffffff;
+  --warn: #8a5a00;
+  --ice: #14649c;
 }
 * {
   box-sizing: border-box;
@@ -79,7 +101,7 @@ button.on,
 button.go {
   background: var(--a);
   border-color: var(--a);
-  color: #1a0e14;
+  color: var(--on);
 }
 button.go {
   min-height: 52px;
@@ -87,7 +109,7 @@ button.go {
   font-size: 17px;
 }
 :focus-visible {
-  outline: 3px solid #fff;
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 .lead {
@@ -206,7 +228,7 @@ button.go {
   background: var(--line);
 }
 .days .now i {
-  background: #54475f;
+  background: var(--dim);
 }
 .days i.s {
   background: var(--s);
@@ -448,16 +470,16 @@ button.go {
   background: var(--ink);
 }
 .win.late {
-  color: #ffd670;
+  color: var(--warn);
 }
 .win.late > i > i {
-  background: #ffd670;
+  background: var(--warn);
 }
 .win.ice {
-  color: #a9dcff;
+  color: var(--ice);
 }
 .win.ice > i > i {
-  background: #a9dcff;
+  background: var(--ice);
 }
 #frzb {
   margin-top: 12px;
@@ -519,7 +541,7 @@ button.go {
   min-width: 104px;
   padding: 0 10px;
   font-size: 17px;
-  border: 1px solid #7d6f87;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--bg);
 }
@@ -540,7 +562,7 @@ button.go {
   margin-top: 14px;
 }
 .rings .add {
-  border: 2px dashed #54475f;
+  border: 2px dashed var(--dim);
   background: none;
   min-height: 150px;
   font-size: 17px;
@@ -615,7 +637,7 @@ button.go {
   height: 48px;
   padding: 0;
   border-radius: 50%;
-  border: 2px solid #7d6f87;
+  border: 2px solid var(--edge);
   font-weight: 800;
 }
 .sets button.on {
@@ -636,7 +658,7 @@ button.go {
   max-width: 300px;
   height: 44px;
   padding: 0 8px;
-  border: 1px solid #7d6f87;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--bg);
   color: var(--ink);
@@ -718,7 +740,7 @@ details {
   height: 44px;
   text-align: center;
   font-size: 16px;
-  border: 1px solid #7d6f87;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--bg);
 }
@@ -897,7 +919,7 @@ dialog .wide {
   margin-top: 6px;
   padding: 0 12px;
   font-size: 17px;
-  border: 1px solid #7d6f87;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--bg);
 }
@@ -928,7 +950,7 @@ dialog .wide {
 }
 #hf .more {
   background: none;
-  border: 2px dashed #7d6f87;
+  border: 2px dashed var(--edge);
   font-size: 24px;
   line-height: 1;
 }
@@ -936,7 +958,7 @@ dialog .wide {
   background: var(--x);
 }
 #hcol button.on {
-  outline: 3px solid #fff;
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 .chk {
@@ -959,7 +981,7 @@ dialog .wide {
 #rest {
   position: fixed;
   inset: auto 0 calc(61px + env(safe-area-inset-bottom, 0px));
-  background: #2a2132;
+  background: var(--lift);
   z-index: 4;
   border-top: 1px solid var(--line);
 }
@@ -990,7 +1012,7 @@ dialog .wide {
   translate: -50% 0;
   width: min(380px, calc(100vw - 32px));
   background: var(--a);
-  color: #1a0e14;
+  color: var(--on);
   border-radius: 16px;
   padding: 14px 18px;
   display: flex;
@@ -1064,7 +1086,7 @@ a {
   margin-top: 6px;
   padding: 0 12px;
   font-size: 16px;
-  border: 1px solid #7d6f87;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--bg);
 }
@@ -1084,7 +1106,7 @@ a {
   height: 44px;
   text-align: center;
   font-size: 16px;
-  border: 1px solid #7d6f87;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--bg);
 }
@@ -1108,7 +1130,7 @@ a {
   width: 76px;
   padding: 0 8px;
   font-size: 16px;
-  border: 1px solid #7d6f87;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--bg);
 }
@@ -1200,7 +1222,7 @@ a {
   margin-top: 6px;
   padding: 0 12px;
   font-size: 16px;
-  border: 1px solid #7d6f87;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--bg);
 }
@@ -1234,7 +1256,7 @@ a {
   height: 1px;
 }
 .btn:focus-within {
-  outline: 3px solid #fff;
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 /* Desktop: menu on the left, two columns on the start screen */
@@ -1278,7 +1300,7 @@ a {
     text-align: left;
   }
   #nav a:hover {
-    background: #ffffff0d;
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
   }
   #nav a[aria-current] {
     background: var(--line);
@@ -1390,7 +1412,7 @@ body:has(#gate:not([hidden])) {
   outline: none;
 }
 .plan:has(.open:focus-visible) {
-  outline: 3px solid #fff;
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 .save-plan {
@@ -1431,7 +1453,7 @@ body:has(#gate:not([hidden])) {
   line-height: 1.35;
 }
 .plan .miss {
-  color: #ffd670;
+  color: var(--warn);
 }
 .thumbs {
   display: grid;
@@ -1496,7 +1518,7 @@ body:has(#gate:not([hidden])) {
   height: 44px;
   text-align: center;
   font-size: 16px;
-  border: 1px solid #7d6f87;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--bg);
 }
@@ -1507,7 +1529,7 @@ body:has(#gate:not([hidden])) {
   margin-top: 14px;
   padding: 0 14px;
   font-size: 16px;
-  border: 1px solid #7d6f87;
+  border: 1px solid var(--edge);
   border-radius: 12px;
   background: var(--bg);
 }
@@ -1535,7 +1557,7 @@ dialog.big {
   margin-top: 6px;
   padding: 0 12px;
   font-size: 17px;
-  border: 1px solid #7d6f87;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--bg);
 }
@@ -1595,7 +1617,7 @@ dialog.big {
   height: 44px;
   font-size: 16px;
   color: var(--ink);
-  border: 1px solid #7d6f87;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--bg);
   padding: 0 8px;
@@ -1728,7 +1750,7 @@ dialog.big {
   border-radius: 50%;
   overflow: hidden;
   background: linear-gradient(135deg, var(--s), var(--c));
-  color: #1a0e14;
+  color: var(--on);
   font-size: 24px;
   font-weight: 800;
 }
@@ -1807,7 +1829,7 @@ dialog.big {
   margin-top: 4px;
   padding: 0 12px;
   font-size: 16px;
-  border: 1px solid #7d6f87;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--bg);
   color: var(--ink);
@@ -1873,4 +1895,31 @@ dialog.big {
 }
 .cols .eat .go {
   margin: 0;
+}
+
+/* Light: cards need an edge, and the iPhone writes the clock in white, so the strip behind it stays dark */
+[data-theme='light'] :is(.card, dialog) {
+  box-shadow: 0 1px 3px #1f16261f;
+}
+[data-theme='light'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  background: #1c1622;
+  z-index: 5;
+}
+#glangs {
+  justify-content: center;
+}
+#glangs button {
+  min-height: 38px;
+  padding: 4px 14px;
+  font-size: 14px;
+}
+/* Longer words, as in Danish, get more of the bar */
+@media (max-width: 899px) {
+  #nav a {
+    flex: 1 1 auto;
+  }
 }
